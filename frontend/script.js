@@ -164,9 +164,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const name = document.getElementById("name").value.trim();
         const universityRollNo = document.getElementById("universityRollNo").value.replace(/\s+/g, "").toUpperCase();
-        const school = document.getElementById("school").value;
-        if (!school || !name || !universityRollNo) {
-            setStatus("Vui lòng chọn trường và điền đủ họ tên, mã số sinh viên");
+        // Đọc trường từ nút đang được chọn trên màn hình (không chỉ dựa vào ô ẩn)
+        const schoolHidden = document.getElementById("school");
+        const pickedSchool = document.querySelector('input[name="schoolPick"]:checked');
+        const school = (pickedSchool && pickedSchool.value) || schoolHidden.value;
+        if (school) schoolHidden.value = school;
+
+        const missing = [];
+        if (!school) missing.push({ msg: "missSchool", el: document.querySelector(".school-grid"), text: "chọn trường" });
+        if (!universityRollNo) missing.push({ msg: "missRoll", el: document.getElementById("universityRollNo"), text: "điền mã số sinh viên" });
+        if (!name) missing.push({ msg: "missName", el: document.getElementById("name"), text: "điền họ và tên" });
+        if (missing.length) {
+            missing.forEach(function (m) {
+                if (m.el) m.el.classList.add("miss");
+                const p = document.getElementById(m.msg);
+                if (p) p.classList.remove("hidden");
+            });
+            setStatus("Bạn chưa " + missing.map(function (m) { return m.text; }).join(", ") + ". Xem các ô tô đỏ ở trên.");
+            const first = missing[0].el;
+            if (first) {
+                try { first.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) { first.scrollIntoView(); }
+                if (first.tagName === "INPUT") { try { first.focus({ preventScroll: true }); } catch (e) {} }
+            }
             return;
         }
 

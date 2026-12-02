@@ -33,6 +33,9 @@
         .lbl { display: block; font-size: 15px; font-weight: 700; color: var(--ink); margin-bottom: 8px; }
         .field { width: 100%; min-height: 52px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 17px; font-family: var(--font); caret-color: var(--violet); transition: border-color 150ms ease, box-shadow 150ms ease; }
         #universityRollNo::placeholder { text-transform: none; letter-spacing: 0; font-weight: 400; }
+        .field.miss { border: 2px solid var(--bad); }
+        .school-grid.miss .school-opt span { border: 2px solid var(--bad); }
+        .miss-msg { margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--bad); }
         .field:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.18); }
         .school-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
         .school-opt { position: relative; }
@@ -80,7 +83,7 @@
         </div>
         <form id="attendanceForm" class="space-y-5 hidden">
             <fieldset style="border:0;margin:0;padding:0">
-                <legend class="lbl" style="padding:0">Trường</legend>
+                <legend class="lbl" style="padding:0">Chọn trường của bạn</legend>
                 <input type="hidden" id="school" value="">
                 <div class="school-grid">
                     <label class="school-opt"><input type="radio" name="schoolPick" value="USSH"><span>USSH</span></label>
@@ -88,16 +91,19 @@
                     <label class="school-opt"><input type="radio" name="schoolPick" value="VLU"><span>VLU</span></label>
                     <label class="school-opt"><input type="radio" name="schoolPick" value="DVSC"><span>DVSC</span></label>
                 </div>
+                <p id="missSchool" class="miss-msg hidden">Bạn chưa chọn trường. Hãy bấm vào tên trường của bạn.</p>
             </fieldset>
 
             <div>
                 <label for="universityRollNo" class="lbl">Mã số sinh viên</label>
                 <input type="text" id="universityRollNo" placeholder="Ví dụ: 2256020091" class="field" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:0.02em">
+                <p id="missRoll" class="miss-msg hidden">Bạn chưa điền mã số sinh viên.</p>
             </div>
 
             <div>
                 <label for="name" class="lbl">Họ và tên</label>
                 <input type="text" id="name" placeholder="Như trong danh sách lớp" class="field" autocomplete="name">
+                <p id="missName" class="miss-msg hidden">Bạn chưa điền họ và tên.</p>
             </div>
 
             <button type="submit" class="btn-primary">Xác nhận có mặt</button>
@@ -360,11 +366,27 @@
         if (!window.__browserBlocked) window.addEventListener('load', ask);
 
         // Mã số sinh viên: tự viết hoa, bỏ khoảng trắng
-        document.getElementById('universityRollNo').addEventListener('input', function () {
-            var pos = this.selectionStart;
-            this.value = this.value.toUpperCase().replace(/\s+/g, '');
-            try { this.setSelectionRange(pos, pos); } catch (e) {}
-        });
+        // (không sửa chữ khi bàn phím đang ghép ký tự, tránh làm mất chữ trên một số bàn phím)
+        var rollEl = document.getElementById('universityRollNo');
+        function normRoll(e) {
+            if (e && e.isComposing) return;
+            var v = rollEl.value.toUpperCase().replace(/\s+/g, '');
+            if (v === rollEl.value) return;
+            var pos = rollEl.selectionStart;
+            rollEl.value = v;
+            try { rollEl.setSelectionRange(pos, pos); } catch (err) {}
+        }
+        rollEl.addEventListener('input', normRoll);
+        rollEl.addEventListener('compositionend', function () { normRoll(); });
+
+        // Điền/chọn lại thì bỏ báo đỏ
+        function clearMiss(fieldId, msgId) {
+            var f = document.getElementById(fieldId), m = document.getElementById(msgId);
+            if (f) f.classList.remove('miss');
+            if (m) m.classList.add('hidden');
+        }
+        rollEl.addEventListener('input', function () { if (this.value.trim()) clearMiss('universityRollNo', 'missRoll'); });
+        document.getElementById('name').addEventListener('input', function () { if (this.value.trim()) clearMiss('name', 'missName'); });
 
         // Nhớ trường đã chọn lần trước để lần sau không phải chọn lại
         try {
@@ -373,10 +395,16 @@
             var sv = localStorage.getItem('school');
             picks.forEach(function (r) {
                 if (sv && r.value === sv) { r.checked = true; hiddenSchool.value = sv; }
-                r.addEventListener('change', function () {
-                    hiddenSchool.value = this.value;
-                    try { localStorage.setItem('school', this.value); } catch (e) {}
-                });
+                function pick() {
+                    hiddenSchool.value = r.value;
+                    var g = document.querySelector('.school-grid');
+                    if (g) g.classList.remove('miss');
+                    var m = document.getElementById('missSchool');
+                    if (m) m.classList.add('hidden');
+                    try { localStorage.setItem('school', r.value); } catch (e) {}
+                }
+                r.addEventListener('change', pick);
+                r.addEventListener('click', pick);
             });
         } catch (e) {}
     })();
