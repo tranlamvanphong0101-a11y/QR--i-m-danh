@@ -86,6 +86,18 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         @keyframes starGlow { from { opacity: 0.2; transform: scale(0.85); } to { opacity: 0.85; transform: scale(1.15); } }
         .xmas-left { position: absolute; left: 14px; bottom: 8px; pointer-events: none; }
         @media (max-width: 767px) { .page-snow { display: none; } .xmas-corner img.t { width: 46px; } .xmas-corner img.g { width: 30px; } .xmas-left img { width: 48px; } }
+        /* Màn hình rộng (có khoảng trống hai bên khung): người tuyết ở góc dưới bên trái, cây thông và quà ở góc dưới bên phải màn hình, đứng yên khi cuộn trang.
+           Màn hình hẹp hơn thì vẫn nằm trong góc khung như cũ để không che nội dung. */
+        @media (min-width: 1400px) {
+            .xmas .page { padding-bottom: 32px; }
+            .xmas-corner { position: fixed; right: 8px; bottom: 14px; z-index: 5; gap: 0; }
+            .xmas-left { position: fixed; left: 16px; bottom: 12px; z-index: 5; }
+            /* Cỡ hình tự co theo khoảng trống bên cạnh khung để không đè lên nội dung */
+            .xmas-corner img.t { width: clamp(56px, calc((100vw - 72rem - 16px) / 2 - 62px), 96px); }
+            .xmas-corner > img.g:first-child { width: 42px; margin-right: -14px; position: relative; z-index: 1; }
+            .xmas-corner > img.g:last-child { width: 34px; margin-left: -12px; position: relative; z-index: 1; }
+            .xmas-left img { width: clamp(56px, calc((100vw - 72rem - 16px) / 2 - 28px), 96px); }
+        }
         .topbar-in { max-width: 72rem; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 12px; }
         .topbar-mark { width: 34px; height: 34px; border: 2px solid #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; flex: none; }
         .topbar-name { font-weight: 700; font-size: 17px; white-space: nowrap; }
