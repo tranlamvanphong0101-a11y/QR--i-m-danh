@@ -43,6 +43,11 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         .topbar { background: var(--navy); color: #fff; position: relative; overflow: hidden; }
         .topbar-in { position: relative; z-index: 1; }
         /* Lời chào cô ở đầu trang */
+        /* Bước 1: khối tạo mã nằm giữa khung */
+        #panel-qr.is-create { max-width: 26rem; margin: 12px auto 8px; text-align: center; }
+        #panel-qr.is-create #qr-controls { margin: 0 auto; }
+        #panel-qr.is-create #qr-btn-row { display: none; }
+        #error-message:empty { min-height: 0; margin: 0; }
         .greet { margin: -6px 0 16px; font-size: 17px; font-weight: 700; color: var(--navy); }
         .greet span { font-weight: 500; color: var(--muted); margin-left: 6px; }
         @media (max-width: 480px) { .greet { font-size: 16px; } .greet span { display: block; margin: 2px 0 0; font-size: 14px; } }
@@ -53,7 +58,6 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         .deco .hang { top: 0; animation: decoSwing 3.2s ease-in-out var(--w, 0s) infinite alternate; transform-origin: 50% 0; }
         @keyframes decoFall { 0% { transform: translate(0, 0) rotate(0); } 100% { transform: translate(var(--x, 20px), 96px) rotate(var(--r, 180deg)); } }
         @keyframes decoSwing { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
-        @media (prefers-reduced-motion: reduce) { .deco i { animation: none; top: var(--y, 8px); } }
         /* Giáng sinh (tháng 12) */
         .xmas .topbar-in { padding-top: 20px; padding-bottom: 26px; }
         .xmas .topbar-mark { position: relative; }
@@ -70,7 +74,6 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         .xmas-corner img { display: block; }
         .xmas-left { position: absolute; left: 14px; bottom: 8px; pointer-events: none; }
         @media (max-width: 767px) { .page-snow { display: none; } .xmas-corner img.t { width: 46px; } .xmas-corner img.g { width: 30px; } .xmas-left img { width: 48px; } }
-        @media (prefers-reduced-motion: reduce) { .xmas-lights .b, .page-snow i { animation: none; } .page-snow { display: none; } }
         .topbar-in { max-width: 72rem; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 12px; }
         .topbar-mark { width: 34px; height: 34px; border: 2px solid #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; flex: none; }
         .topbar-name { font-weight: 700; font-size: 17px; white-space: nowrap; }
@@ -165,7 +168,6 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         @keyframes dOut { to { opacity: 0; transform: scale(1.15); } }
         @keyframes dSpark { 0% { opacity: 0; transform: translate(0, 0) scale(0.3); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1); } }
         @keyframes dRise { 0% { transform: translateY(0); opacity: 0; } 10% { opacity: 1; } 100% { transform: translateY(-110vh) translateX(var(--x, 0px)) rotate(var(--r, 0deg)); opacity: 0; } }
-        @media (prefers-reduced-motion: reduce) { .dino-ov, .dino-card, .d-in, .d-out, .d-wobble .egg-body, .d-shake .egg-body, .d-spark { animation: none !important; } .d-float, .d-spark { display: none; } .dino-bar i { transition: none; } }
         .tool-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 10px; }
         .manual-form { border: 1px solid var(--line); border-radius: 4px; padding: 14px; margin-bottom: 10px; background: #F5F7FA; }
         .manual-grid { display: grid; grid-template-columns: 110px 1fr; gap: 8px; }
@@ -219,7 +221,7 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         <div class="md:flex md:gap-10 md:items-start">
 
         <!-- BƯỚC 1: TẠO MÃ QR -->
-        <div id="panel-qr" class="md:flex-1 md:min-w-0">
+        <div id="panel-qr" class="md:flex-1 md:min-w-0 is-create">
             <h1 id="qr-title" style="margin:0;font-size:22px;line-height:1.3;font-weight:700">Tạo mã QR điểm danh</h1>
             <p id="qr-sub" style="margin:6px 0 20px;font-size:15px;color:var(--muted)">Chọn bán kính rồi bấm tạo mã để chiếu cho lớp</p>
 
@@ -248,7 +250,7 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
             </div>
 
 
-            <div class="flex flex-wrap gap-2 mb-4">
+            <div id="qr-btn-row" class="flex flex-wrap gap-2 mb-4">
                 <button id="music-btn" type="button" class="btn btn-soft hidden" style="min-height:44px;font-size:15px"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg><span id="music-label">Nhạc: đang bật</span></button>
                 <button id="present-btn" type="button" class="btn btn-primary hidden" style="min-height:44px;font-size:15px"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>Chiếu toàn màn hình</button>
             </div>
@@ -517,7 +519,7 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         var card = document.querySelector('.page');
         card.insertAdjacentHTML('beforeend', '<div class="xmas-corner" aria-hidden="true"><img class="g" src="' + XMAS_IMG.gift + '" width="40" alt=""><img class="t" src="' + XMAS_IMG.tree + '" width="66" alt=""><img class="g" src="' + XMAS_IMG.gift + '" width="32" alt="" style="transform:scaleX(-1)"></div>' +
             '<div class="xmas-left" aria-hidden="true"><img id="xmas-snowman" src="' + XMAS_IMG.snowman + '" width="70" alt=""></div>');
-        if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+        {
             var pre = new Image(); pre.onload = function () { var el = $('xmas-snowman'); if (el) el.src = XMAS_SNOWMAN_ANIM; }; pre.src = XMAS_SNOWMAN_ANIM;
         }
     }
@@ -584,6 +586,7 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         $('qr-tip').classList.add('hidden');
         $('present-btn').classList.add('hidden');
         $('panel-qr').classList.toggle('hidden', mode === 'closed');
+        $('panel-qr').classList.toggle('is-create', mode === 'create');
         $('end-btn').classList.toggle('hidden', mode === 'closed');
         if (mode !== 'live') closePresent();
         if (mode === 'create') {
@@ -1267,7 +1270,6 @@ function eggSVG(sp, cracks, cls) {
     }
     // Thay hình tĩnh bằng hình động khi tải xong (không làm nếu máy đặt "giảm chuyển động")
     function animateDino(root) {
-        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         root.querySelectorAll('img[data-anim]').forEach(function (el) {
             var url = DINO_ANIM[el.getAttribute('data-anim')];
             if (!url) return;
@@ -1338,7 +1340,7 @@ function eggSVG(sp, cracks, cls) {
         var now = res ? res.dino : dinoState;
         var before = res ? res.before : dinoState;
         var ev = res ? res.event : 'view';
-        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var reduce = false; // luôn chạy hiệu ứng ấp trứng, kể cả khi máy tắt hiệu ứng hoạt hình
         var ov = document.createElement('div');
         ov.id = 'dino-ov'; ov.className = 'dino-ov';
         ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Ấp trứng');
