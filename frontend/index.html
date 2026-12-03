@@ -73,13 +73,15 @@
             <div id="locHelp" class="hidden mt-3 leading-relaxed"></div>
             <button id="locRetry" type="button"
                 class="hidden mt-3 w-full font-semibold rounded-xl" style="min-height:44px;background:var(--blue-ink);color:#fff;border:0;font-family:var(--font)">
-                Tôi đã bật, tải lại trang
+                Tôi đã bật, thử lại
             </button>
         </div>
         <div id="browserBlock" class="hidden mb-5 rounded-2xl p-4 text-sm bg-rose-50 border border-rose-200 text-rose-800 text-center">
             <div class="flex justify-center mb-2" style="color:var(--bad)"><svg class="ico" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.1A10.6 10.6 0 0 1 12 6c5 0 9 6 9 6a17.6 17.6 0 0 1-3.2 3.8"/><path d="M6.4 6.5C4.3 8 3 12 3 12s4 6 9 6a9.7 9.7 0 0 0 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></div>
             <div id="bbTitle" class="font-bold text-base mb-2"></div>
             <div id="bbText" class="leading-relaxed"></div>
+            <div id="bbActions" class="hidden mt-4 grid gap-2"></div>
+            <p id="bbNote" class="hidden mt-3" style="font-size:13px;color:var(--muted)"></p>
         </div>
         <form id="attendanceForm" class="space-y-5 hidden">
             <fieldset style="border:0;margin:0;padding:0">
@@ -192,6 +194,80 @@
       return true;
     }
 
+    // Mở lại đúng trang này bằng Chrome/Safari mà không phải quét lại mã:
+    // xin máy chủ một mã chuyển dùng 1 lần (90 giây), rồi mở /h/<mã> bằng trình duyệt kia.
+    function offerSwitch(isIOS) {
+        var q = new URLSearchParams(location.search);
+        var sessionId = q.get('sessionId'), ticket = q.get('ticket');
+        var box = document.getElementById('bbActions');
+        var note = document.getElementById('bbNote');
+        if (!sessionId || !ticket || !box) return;
+        var BTN = 'display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;font-weight:700;font-size:16px;text-decoration:none;font-family:var(--font)';
+        var code = null, gotAt = 0, busy = null;
+        function fetchCode() {
+            if (busy) return busy;
+            busy = fetch('/api/handoff', {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sessionId: sessionId, ticket: ticket })
+            }).then(function (r) { return r.json(); }).then(function (d) {
+                busy = null;
+                if (!d || d.status !== 'success') throw new Error((d && d.message) || 'Không tạo được liên kết');
+                code = d.code; gotAt = Date.now();
+                render();
+                return code;
+            }).catch(function (e) {
+                busy = null;
+                note.textContent = (e && e.message ? e.message + '. ' : '') + 'Hãy mở Chrome hoặc Safari rồi quét lại mã đang chiếu.';
+                note.classList.remove('hidden');
+                box.classList.add('hidden');
+            });
+            return busy;
+        }
+        function links() {
+            var host = location.host, path = '/h/' + code, full = location.origin + path;
+            if (isIOS) return [
+                { label: 'Mở bằng Safari', href: 'x-safari-' + full, primary: true },
+                { label: 'Mở bằng Chrome', href: 'googlechromes://' + host + path }
+            ];
+            return [{ label: 'Mở bằng Chrome', href: 'intent://' + host + path + '#Intent;scheme=https;package=com.android.chrome;end', primary: true }];
+        }
+        function render() {
+            box.innerHTML = '';
+            links().forEach(function (l) {
+                var a = document.createElement('a');
+                a.href = l.href;
+                a.textContent = l.label;
+                a.style.cssText = BTN + (l.primary ? ';background:var(--blue-ink);color:#fff' : ';background:#fff;color:var(--ink);border:1px solid #CBD5E1');
+                a.addEventListener('click', function () {
+                    // mã chỉ dùng 1 lần: lấy sẵn mã mới cho lần bấm sau
+                    setTimeout(function () { code = null; fetchCode(); }, 1500);
+                });
+                box.appendChild(a);
+            });
+            var cp = document.createElement('button');
+            cp.type = 'button';
+            cp.textContent = 'Sao chép liên kết';
+            cp.style.cssText = BTN + ';background:transparent;color:var(--ink-2);border:0;text-decoration:underline;font-weight:600;font-size:15px';
+            cp.addEventListener('click', function () {
+                var full = location.origin + '/h/' + code;
+                try { navigator.clipboard.writeText(full); } catch (e) {}
+                note.textContent = 'Đã sao chép. Mở Chrome hoặc Safari, dán vào thanh địa chỉ trong vòng 1 phút.';
+                note.classList.remove('hidden');
+            });
+            box.appendChild(cp);
+            box.classList.remove('hidden');
+            note.textContent = 'Nếu nút không mở được, hãy mở Camera và quét lại mã đang chiếu.';
+            note.classList.remove('hidden');
+        }
+        fetchCode();
+        // mã sống 90 giây: tự làm mới khi sinh viên quay lại trang hoặc sau 60 giây
+        setInterval(function () { if (!code || Date.now() - gotAt > 60000) { code = null; fetchCode(); } }, 15000);
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible' && Date.now() - gotAt > 60000) { code = null; fetchCode(); }
+        });
+    }
+
     function showBlock(title, text) {
         window.__browserBlocked = true;
         document.getElementById('attendanceForm').classList.add('hidden');
@@ -199,6 +275,7 @@
         document.getElementById('bbTitle').textContent = title;
         document.getElementById('bbText').textContent = text;
         document.getElementById('browserBlock').classList.remove('hidden');
+        var lh = document.getElementById('locHint'); if (lh) lh.classList.add('hidden');
     }
 
     (function () {
@@ -211,10 +288,12 @@
                     'Máy tính không dùng để điểm danh được. Hãy dùng camera điện thoại quét mã trên màn hình.');
             } else if (isIOS) {
                 showBlock('Hãy mở bằng Safari hoặc Chrome',
-                    'Mở ứng dụng Camera của iPhone và quét lại mã đang chiếu trên màn hình (mã sẽ tự mở bằng Safari). Không dùng ứng dụng quét mã của Zalo/Facebook.');
+                    'Trình duyệt này không dùng để điểm danh được. Bấm nút dưới đây để mở lại đúng trang này bằng Safari, không cần quét lại mã.');
+                offerSwitch(true);
             } else {
                 showBlock('Hãy mở bằng Chrome',
-                    'Mở Chrome (hoặc Camera / Google Lens) và quét lại mã đang chiếu trên màn hình. Nếu điện thoại tự mở trình duyệt khác, hãy đặt Chrome làm trình duyệt mặc định.');
+                    'Trình duyệt này không dùng để điểm danh được. Bấm nút dưới đây để mở lại đúng trang này bằng Chrome, không cần quét lại mã.');
+                offerSwitch(false);
             }
             return;
         }
@@ -292,25 +371,59 @@
             if (window.__browserBlocked) box.classList.add('hidden');
         }
 
-        function showHelp() {
-            var steps;
-            if (isIOS) {
-                steps = '<b>Trên iPhone:</b><ol class="list-decimal ml-5 mt-1 space-y-1">' +
-                    '<li>Vào <b>Cài đặt → Quyền riêng tư &amp; Bảo mật → Dịch vụ định vị</b> và bật.</li>' +
-                    '<li>Kéo xuống chọn <b>Safari Websites</b> → <b>Khi dùng ứng dụng</b>.</li>' +
-                    '<li>Quay lại Safari, bấm <b>aA</b> cạnh thanh địa chỉ → <b>Cài đặt trang web → Vị trí → Cho phép</b>.</li>' +
-                    '<li>Bấm nút bên dưới để tải lại trang.</li></ol>';
-            } else if (isAndroid) {
-                steps = '<b>Trên Android:</b><ol class="list-decimal ml-5 mt-1 space-y-1">' +
-                    '<li>Vuốt từ trên xuống, bật <b>Vị trí (GPS)</b>.</li>' +
-                    '<li>Bấm biểu tượng <b>bên trái thanh địa chỉ</b> → <b>Quyền → Vị trí → Cho phép</b>.</li>' +
-                    '<li>Bấm nút bên dưới để tải lại trang.</li></ol>';
-            } else {
-                steps = '<b>Trên máy tính:</b> bấm biểu tượng bên trái thanh địa chỉ → <b>Vị trí → Cho phép</b>, rồi tải lại trang.';
+        var isIOSChrome = isIOS && /CriOS/.test(ua);
+        var failed = false;
+
+        // Hướng dẫn đúng theo loại máy và trình duyệt đang dùng
+        function stepsFor(code) {
+            if (isIOS && isIOSChrome) {
+                return '<b>iPhone đang dùng Chrome:</b><ol class="list-decimal ml-5 mt-1 space-y-1">' +
+                    '<li>Mở <b>Cài đặt</b> → <b>Quyền riêng tư &amp; Bảo mật</b> → <b>Dịch vụ định vị</b>: bật công tắc trên cùng.</li>' +
+                    '<li>Cũng trong mục đó, kéo xuống chọn <b>Chrome</b> → <b>Khi dùng ứng dụng</b>, bật <b>Vị trí chính xác</b>.</li>' +
+                    '<li>Quay lại Chrome, bấm nút bên dưới. Khi được hỏi, chọn <b>Cho phép</b>.</li></ol>';
             }
-            help.innerHTML = steps;
+            if (isIOS) {
+                return '<b>iPhone đang dùng Safari:</b><ol class="list-decimal ml-5 mt-1 space-y-1">' +
+                    '<li>Mở <b>Cài đặt</b> → <b>Quyền riêng tư &amp; Bảo mật</b> → <b>Dịch vụ định vị</b>: bật công tắc trên cùng.</li>' +
+                    '<li>Cũng trong mục đó, kéo xuống chọn <b>Trang web Safari</b> → <b>Khi dùng ứng dụng</b>, bật <b>Vị trí chính xác</b>.</li>' +
+                    '<li>Quay lại Safari, bấm <b>aA</b> ở thanh địa chỉ → <b>Cài đặt trang web</b> → <b>Vị trí</b> → <b>Cho phép</b>.</li>' +
+                    '<li>Bấm nút bên dưới.</li></ol>';
+            }
+            if (isAndroid && code === 2) {
+                return '<b>Điện thoại đang tắt Vị trí:</b><ol class="list-decimal ml-5 mt-1 space-y-1">' +
+                    '<li>Vuốt từ mép trên màn hình xuống, bấm biểu tượng <b>Vị trí</b> để bật.</li>' +
+                    '<li>Quay lại đây, trang sẽ tự thử lại. Nếu không, bấm nút bên dưới.</li></ol>';
+            }
+            if (isAndroid) {
+                return '<b>Android (Chrome):</b><ol class="list-decimal ml-5 mt-1 space-y-1">' +
+                    '<li>Vuốt từ mép trên xuống, bật <b>Vị trí</b>.</li>' +
+                    '<li>Bấm biểu tượng <b>bên trái thanh địa chỉ</b> → <b>Quyền</b> (hoặc <b>Cài đặt trang web</b>) → <b>Vị trí</b> → <b>Cho phép</b>.</li>' +
+                    '<li>Nếu không thấy mục đó: vào <b>Cài đặt điện thoại</b> → <b>Ứng dụng</b> → <b>Chrome</b> → <b>Quyền</b> → <b>Vị trí</b> → <b>Chỉ cho phép khi dùng ứng dụng</b>, bật <b>Vị trí chính xác</b>.</li>' +
+                    '<li>Quay lại đây, trang sẽ tự thử lại. Nếu không, bấm nút bên dưới.</li></ol>';
+            }
+            return '<b>Trên máy tính:</b> bấm biểu tượng bên trái thanh địa chỉ → <b>Vị trí → Cho phép</b>, rồi tải lại trang.';
+        }
+
+        function showHelp(code) {
+            help.innerHTML = stepsFor(code);
             help.classList.remove('hidden');
             retry.classList.remove('hidden');
+        }
+
+        function onFail(err) {
+            failed = true;
+            setStyle('bad');
+            document.getElementById('attendanceForm').classList.add('hidden');
+            if (err.code === 1) {
+                msg.innerHTML = 'Điện thoại chưa cho trang này dùng vị trí nên chưa điểm danh được. Làm theo các bước dưới đây <b>(không cần quét lại mã)</b>:';
+                showHelp(1);
+            } else if (err.code === 2) {
+                msg.innerHTML = 'Chưa xác định được vị trí. Hãy bật <b>Vị trí</b> của điện thoại rồi thử lại <b>(không cần quét lại mã)</b>.';
+                showHelp(2);
+            } else {
+                msg.innerHTML = 'Lấy vị trí quá lâu. Hãy bật <b>Vị trí</b>, bật Wi-Fi, ra gần cửa sổ rồi thử lại.';
+                retry.classList.remove('hidden');
+            }
         }
 
         function ask() {
@@ -321,6 +434,7 @@
             }
             navigator.geolocation.getCurrentPosition(
                 function () {
+                    failed = false;
                     setStyle('ok');
                     msg.innerHTML = 'Đã nhận vị trí. Bạn có thể điểm danh.';
                     help.classList.add('hidden');
@@ -331,23 +445,25 @@
                         var hint = document.getElementById('locHint'); if (hint) hint.classList.add('hidden');
                     }
                 },
-                function (err) {
-                    setStyle('bad');
-                    document.getElementById('attendanceForm').classList.add('hidden');
-                    if (err.code === 1) {
-                        msg.innerHTML = 'Bạn chưa cho phép vị trí nên chưa điểm danh được. Làm theo hướng dẫn dưới đây:';
-                        showHelp();
-                    } else if (err.code === 2) {
-                        msg.innerHTML = 'Chưa xác định được vị trí. Hãy bật <b>Vị trí (GPS)</b> của điện thoại, ra chỗ thoáng rồi thử lại.';
-                        retry.classList.remove('hidden');
-                    } else {
-                        msg.innerHTML = 'Lấy vị trí quá lâu. Hãy bật GPS, ra chỗ thoáng rồi thử lại.';
-                        retry.classList.remove('hidden');
-                    }
-                },
+                onFail,
                 { enableHighAccuracy: true, timeout: 15000 }
             );
         }
+
+        // Máy đã chặn vị trí từ trước (Chrome): báo ngay, không bắt chờ.
+        // Khi sinh viên bật lại trong cài đặt rồi quay về, trang tự thử lại.
+        try {
+            if (navigator.permissions && navigator.permissions.query) {
+                navigator.permissions.query({ name: 'geolocation' }).then(function (st) {
+                    if (window.__browserBlocked) return;
+                    if (st.state === 'denied') onFail({ code: 1 });
+                    st.onchange = function () { if (st.state === 'granted' && !window.__browserBlocked) ask(); };
+                }).catch(function () {});
+            }
+        } catch (e) {}
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible' && failed && !window.__browserBlocked) ask();
+        });
 
         retry.addEventListener('click', function () { location.reload(); });
 
