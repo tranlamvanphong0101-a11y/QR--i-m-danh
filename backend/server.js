@@ -577,7 +577,8 @@ if (isNaN(lat) || isNaN(lng)) {
 const radiusReq = parseInt(req.query.radius, 10);
 const radius = ALLOWED_RADIUS.includes(radiusReq) ? radiusReq : 100;
 const qrData = await generateQRCode(`${req.ip}-${Date.now()}`, lat, lng, radius);
-    sessionRadius.set(qrData.sessionId, { radius, at: Date.now() });
+    const phase = req.query.phase === 'end' ? 'end' : 'start';
+    sessionRadius.set(qrData.sessionId, { radius, phase, at: Date.now() });
     
     console.log(` Generated QR code at: ${qrData.qrImage}`);
     res.json({
@@ -671,15 +672,18 @@ app.get('/verify-attendance', (req, res) => {
             return res.status(400).send('<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:sans-serif;text-align:center;padding:40px 20px"><h2>Mã QR đã hết hạn</h2><p>Hãy quét lại mã đang được chiếu trên màn hình.</p></body>');
         }
         const ticket = crypto.randomBytes(16).toString('hex');
+        const sr = sessionRadius.get(data.sessionId);
+        const phase = (sr && sr.phase) === 'end' ? 'end' : 'start';
         scanTickets.set(ticket, {
             sessionId: data.sessionId,
             lat: scanned.lat,
             lng: scanned.lng,
             radius: scanned.radius,
+            phase,
             expiresAt: Date.now() + TICKET_TTL_MS
         });
         res.cookie(COOKIE_TICKET, ticket, cookieOpts(req, TICKET_TTL_MS));
-        res.redirect(`/index.html?sessionId=${encodeURIComponent(data.sessionId)}&ticket=${ticket}`);
+        res.redirect(`/index.html?sessionId=${encodeURIComponent(data.sessionId)}&ticket=${ticket}${phase === 'end' ? '&phase=end' : ''}`);
     }  catch (error) {
         console.error('QR validation error:', error);
         res.status(400).send('Invalid QR code data');
@@ -716,7 +720,7 @@ app.get('/h/:code', handoffLimiter, (req, res) => {
   const t = scanTickets.get(h.ticket);
   if (!t || t.expiresAt < Date.now()) return page('Mã QR đã hết hạn', 'Hãy mở Camera và quét lại mã đang chiếu trên màn hình.');
   res.cookie(COOKIE_TICKET, h.ticket, cookieOpts(req, Math.max(1000, t.expiresAt - Date.now())));
-  res.redirect(`/index.html?sessionId=${encodeURIComponent(t.sessionId)}&ticket=${h.ticket}`);
+  res.redirect(`/index.html?sessionId=${encodeURIComponent(t.sessionId)}&ticket=${h.ticket}${t.phase === 'end' ? '&phase=end' : ''}`);
 });
 
 function getDistanceFromLatLngInMeters(lat1, lng1, lat2, lng2) {
@@ -835,6 +839,9 @@ app.post("/mark-attendance", validateAttendance, async (req, res) => {
     return res.status(400).json({ status: "error", message: ticketCheck.error });
   }
   const sessionInfo = ticketCheck.info;
+  if (sessionInfo.phase === 'end') {
+    return res.status(400).json({ status: "error", message: "Đây là mã điểm danh cuối giờ. Bạn chưa điểm danh đầu giờ thì hãy báo giảng viên." });
+  }
   if (sessionInfo.inUse) {
     return res.status(409).json({ status: "error", message: "Đang xử lý lần điểm danh trước, vui lòng đợi vài giây" });
   }
@@ -848,7 +855,9 @@ app.post("/mark-attendance", validateAttendance, async (req, res) => {
     const devVal = readSigned(parseCookies(req)[COOKIE_DEVICE]);
     if (devVal) {
       const [devDate, devRoll] = devVal.split('|');
-      if (devDate === today && devRoll && devRoll !== universityRollNo) {
+      // (nếu giảng viên đã xoá dòng của MSSV cũ, ví dụ do gõ sai MSSV, thì cho điểm danh lại)
+      if (devDate === today && devRoll && devRoll !== universityRollNo &&
+          await Attendance.findOne({ universityRollNo: devRoll, date: today })) {
         return res.status(400).json({
           status: "error",
           message: "Thiết bị này đã dùng để điểm danh hôm nay"
@@ -1243,9 +1252,14 @@ app.get('/api/export/attendance', async (req, res) => {
       data: rows.map(r => {
         const partners = suspectFlags.get(date) && suspectFlags.get(date).get(r.universityRollNo);
         return {
+          id: String(r._id),
           universityRollNo: r.universityRollNo,
           name: r.name,
+          school: r.section,
           time: r.time,
+          method: r.method === 'manual' ? 'manual' : 'scan',
+          endAt: r.endAt || '',
+          endMethod: r.endMethod || '',
           flag: !!partners,
           flagWith: partners ? Array.from(partners) : [],
           locFlag: (locFlags.get(date) && locFlags.get(date).get(r.universityRollNo)) || '',
@@ -1295,6 +1309,136 @@ app.delete('/api/export/attendance', async (req, res) => {
     res.status(500).json({ status: "error", message: error.message });
   }
 });
+// ===== Giảng viên: điểm danh tay, xoá một dòng, xác nhận cuối giờ bằng tay =====
+// (đường dẫn /api/export/... đã yêu cầu mật khẩu giảng viên)
+function todayVN() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }); }
+function nowVN() { return new Date().toLocaleTimeString('en-GB', { hour12: false, timeZone: 'Asia/Ho_Chi_Minh' }); }
+function forgetFlags(date, roll) {
+  const p = privFlags.get(date); if (p) p.delete(roll);
+  const l = locFlags.get(date); if (l) l.delete(roll);
+  const recs = locRecords.get(date); if (recs) locRecords.set(date, recs.filter(x => x.roll !== roll));
+  const f = suspectFlags.get(date);
+  if (f) {
+    f.delete(roll);
+    for (const [k, set] of f) { if (set && set.delete) set.delete(roll); if (!set || !set.size) f.delete(k); }
+    if (!f.size) suspectFlags.delete(date);
+  }
+  for (const [k, list] of deviceGroups) {
+    if (!k.startsWith(date + '|')) continue;
+    const kept = list.filter(e => e.roll !== roll);
+    if (kept.length) deviceGroups.set(k, kept); else deviceGroups.delete(k);
+  }
+}
+function validId(id) { return /^[0-9a-fA-F]{24}$/.test(String(id || '')); }
+
+app.post('/api/export/manual', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const name = String(body.name || '').trim().replace(/\s+/g, ' ').slice(0, 100);
+    const roll = String(body.universityRollNo || '').replace(/\s+/g, '').toUpperCase().slice(0, 30);
+    const school = String(body.school || '');
+    if (!ALLOWED_SCHOOLS.includes(school)) return res.status(400).json({ status: 'error', message: 'Hãy chọn trường' });
+    if (!roll) return res.status(400).json({ status: 'error', message: 'Hãy nhập MSSV' });
+    if (!name) return res.status(400).json({ status: 'error', message: 'Hãy nhập họ tên' });
+    const date = todayVN();
+    const existing = await Attendance.findOne({ universityRollNo: roll, date });
+    if (existing) return res.status(409).json({ status: 'error', message: `MSSV ${roll} đã có trong danh sách hôm nay` });
+    const doc = await Attendance.create({
+      name, universityRollNo: roll, section: school, classRollNo: roll, date,
+      time: nowVN(), location: { lat: 0, lng: 0 },
+      deviceFingerprint: 'manual-' + roll, status: 'present', method: 'manual'
+    });
+    res.json({ status: 'success', id: String(doc._id) });
+  } catch (error) {
+    console.error('Manual attendance error:', error);
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+app.delete('/api/export/record/:id', async (req, res) => {
+  try {
+    const id = String(req.params.id || '');
+    if (!validId(id)) return res.status(400).json({ status: 'error', message: 'Mã dòng không hợp lệ' });
+    const rec = await Attendance.findOne({ _id: id });
+    if (!rec) return res.status(404).json({ status: 'error', message: 'Dòng này đã được xoá rồi' });
+    await Attendance.deleteMany({ _id: id });
+    forgetFlags(rec.date, rec.universityRollNo);
+    res.json({ status: 'success', deleted: 1, universityRollNo: rec.universityRollNo, name: rec.name });
+  } catch (error) {
+    console.error('Delete record error:', error);
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+// Giảng viên xác nhận (hoặc bỏ xác nhận) "còn ở lớp" cho một bạn
+app.post('/api/export/checkout/:id', async (req, res) => {
+  try {
+    const id = String(req.params.id || '');
+    if (!validId(id)) return res.status(400).json({ status: 'error', message: 'Mã dòng không hợp lệ' });
+    const rec = await Attendance.findOne({ _id: id });
+    if (!rec) return res.status(404).json({ status: 'error', message: 'Không tìm thấy dòng này' });
+    const undo = !!(req.body && req.body.undo);
+    const set = undo ? { endAt: '', endMethod: '' } : { endAt: nowVN(), endMethod: 'manual' };
+    await Attendance.updateOne({ _id: id }, { $set: set });
+    res.json({ status: 'success', endAt: set.endAt, endMethod: set.endMethod });
+  } catch (error) {
+    console.error('Manual checkout error:', error);
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+// ===== Sinh viên: xác nhận còn ở lớp (quét mã cuối giờ) =====
+// Chỉ xác nhận được đúng MSSV mà chính điện thoại này đã điểm danh đầu giờ.
+app.post('/mark-checkout', async (req, res) => {
+  const ticketCheck = checkStudentTicket(req);
+  if (ticketCheck.error) return res.status(400).json({ status: 'error', message: ticketCheck.error });
+  const info = ticketCheck.info;
+  if (info.phase !== 'end') return res.status(400).json({ status: 'error', message: 'Đây là mã điểm danh đầu giờ, không phải mã cuối giờ.' });
+  const ua = String(req.headers['user-agent'] || '');
+  const bc = checkBrowser(ua);
+  if (!bc.ok) return res.status(400).json({ status: 'error', message: bc.kind === 'desktop' ? 'Hãy xác nhận bằng điện thoại' : `Hãy mở trang bằng ${bc.hint}` });
+  const env = (req.body && req.body.env) || {};
+  if (!checkDeviceConsistency(ua, env.platform, env.gpu, typeof env.touch === 'number' ? env.touch : undefined)) {
+    return res.status(400).json({ status: 'error', message: 'Thiết bị không hợp lệ. Hãy dùng điện thoại thật để quét mã.' });
+  }
+  if (env.priv === 'private') return res.status(400).json({ status: 'error', message: 'Hãy tắt chế độ ẩn danh / riêng tư rồi quét lại mã.' });
+  const loc = req.body && req.body.location;
+  if (!loc || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lng) || Math.abs(loc.lat) > 90 || Math.abs(loc.lng) > 180) {
+    return res.status(400).json({ status: 'error', message: 'Vị trí không hợp lệ. Hãy bật Vị trí rồi thử lại.' });
+  }
+  if (info.inUse) return res.status(409).json({ status: 'error', message: 'Đang xử lý, vui lòng đợi vài giây' });
+  info.inUse = true;
+  let done = false;
+  try {
+    const roll = String(req.body.universityRollNo || '').replace(/\s+/g, '').toUpperCase();
+    const fp = String(req.body.deviceFingerprint || '');
+    const date = todayVN();
+    if (!roll) return res.status(400).json({ status: 'error', message: 'Hãy nhập MSSV' });
+    const rec = await Attendance.findOne({ universityRollNo: roll, date });
+    if (!rec) return res.status(404).json({ status: 'error', message: `MSSV ${roll} chưa điểm danh đầu giờ hôm nay. Hãy báo giảng viên.` });
+    if (rec.method === 'manual') return res.status(400).json({ status: 'error', message: 'Bạn được giảng viên điểm danh tay, hãy báo giảng viên xác nhận giúp.' });
+    const devVal = readSigned(parseCookies(req)[COOKIE_DEVICE]);
+    const sameDevice = (fp && rec.deviceFingerprint === fp) || devVal === date + '|' + roll;
+    if (!sameDevice) return res.status(400).json({ status: 'error', message: 'Điện thoại này không phải máy đã điểm danh đầu giờ cho MSSV ' + roll + '. Hãy dùng đúng điện thoại của bạn.' });
+    const distance = getDistanceFromLatLngInMeters(loc.lat, loc.lng, info.lat, info.lng);
+    const maxDistance = info.radius || MAX_DISTANCE_METERS;
+    if (!(distance <= maxDistance)) {
+      return res.status(400).json({ status: 'error', message: `Bạn phải ở trong phạm vi ${maxDistance} m quanh giảng viên (hiện cách khoảng ${distance.toFixed(0)} m)` });
+    }
+    const endAt = rec.endAt || nowVN();
+    if (!rec.endAt) await Attendance.updateOne({ _id: rec._id }, { $set: { endAt, endMethod: 'scan' } });
+    done = true;
+    scanTickets.delete(req.body.ticket);
+    res.clearCookie(COOKIE_TICKET, { path: '/' });
+    res.json({ status: 'success', name: rec.name, universityRollNo: rec.universityRollNo, school: rec.section, endAt });
+  } catch (error) {
+    console.error('Checkout error:', error);
+    res.status(500).json({ status: 'error', message: error.message });
+  } finally {
+    if (!done) info.inUse = false;
+  }
+});
+
 // Error Handlers
 app.use((req, res) => {
   res.status(404).json({ status: "error", message: "Route not found" });
