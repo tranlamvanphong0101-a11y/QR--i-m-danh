@@ -1,0 +1,16 @@
+name: Giữ máy chủ luôn thức
+
+# Gọi trang /health mỗi 10 phút để Render không cho máy chủ "ngủ".
+# Chỉ chạy từ 6:00 đến 22:00 giờ Việt Nam (giờ dạy), ban đêm để máy chủ ngủ cho tiết kiệm giờ miễn phí.
+# Giờ trong lịch dưới đây là giờ quốc tế (UTC): 23 giờ UTC = 6 giờ sáng Việt Nam, 14 giờ UTC = 21 giờ Việt Nam.
+on:
+  schedule:
+    - cron: '*/10 23,0-14 * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Gọi máy chủ
+        run: curl -sS -o /dev/null -w "Trạng thái %{http_code} sau %{time_total} giây\n" --max-time 120 https://qr-diem-danh.onrender.com/health || true
