@@ -40,7 +40,20 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         .hidden { display: none !important; }
         .card { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; }
         /* Thanh tiêu đề trên cùng */
-        .topbar { background: var(--navy); color: #fff; }
+        .topbar { background: var(--navy); color: #fff; position: relative; overflow: hidden; }
+        .topbar-in { position: relative; z-index: 1; }
+        /* Lời chào cô ở đầu trang */
+        .greet { margin: -6px 0 16px; font-size: 17px; font-weight: 700; color: var(--navy); }
+        .greet span { font-weight: 500; color: var(--muted); margin-left: 6px; }
+        @media (max-width: 480px) { .greet { font-size: 16px; } .greet span { display: block; margin: 2px 0 0; font-size: 14px; } }
+        /* Trang trí theo mùa trên thanh tiêu đề */
+        .deco { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+        .deco i { position: absolute; top: -24px; font-style: normal; line-height: 1; animation: decoFall var(--d, 9s) linear var(--w, 0s) infinite; opacity: 0.9; }
+        .deco i svg { display: block; }
+        .deco .hang { top: 0; animation: decoSwing 3.2s ease-in-out var(--w, 0s) infinite alternate; transform-origin: 50% 0; }
+        @keyframes decoFall { 0% { transform: translate(0, 0) rotate(0); } 100% { transform: translate(var(--x, 20px), 96px) rotate(var(--r, 180deg)); } }
+        @keyframes decoSwing { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+        @media (prefers-reduced-motion: reduce) { .deco i { animation: none; top: var(--y, 8px); } }
         .topbar-in { max-width: 72rem; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 12px; }
         .topbar-mark { width: 34px; height: 34px; border: 2px solid #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; flex: none; }
         .topbar-name { font-weight: 700; font-size: 17px; white-space: nowrap; }
@@ -168,6 +181,7 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
 </head>
 <body>
     <header class="topbar">
+        <div id="deco" class="deco" aria-hidden="true"></div>
         <div class="topbar-in">
             <span class="topbar-mark" aria-hidden="true">TH</span>
             <span class="topbar-name">Điểm danh QR</span>
@@ -177,6 +191,7 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
     <div class="card page p-5 md:p-8">
 
         <!-- Thanh các bước -->
+        <p id="greet" class="greet"></p>
         <nav class="tabs" aria-label="Các bước">
             <div class="tab on"><div id="dot1" class="step-dot active">1</div><div id="lbl1" class="step-label active">Tạo mã QR</div></div>
             <div class="tab"><div id="dot2" class="step-dot">2</div><div id="lbl2" class="step-label">Sinh viên quét</div></div>
@@ -374,6 +389,88 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
     }
 
     // ===== Thanh các bước =====
+
+    // ===== Lời chào cô Trúc Hà và trang trí theo mùa =====
+    // Xem thử một mùa: thêm ?mua=noel | tet | nhagiao | phunu | trungthu | valentine vào cuối địa chỉ; ?gio=21 để thử giờ
+    var TEACHER = 'cô Trúc Hà';
+    var TET = ['2027-02-06', '2028-01-26', '2029-02-13', '2030-02-03', '2031-01-23'];
+    var TRUNG_THU = ['2026-09-25', '2027-09-15', '2028-10-03', '2029-09-22', '2030-09-12'];
+    function vnNow() { return new Date(Date.now() + (new Date().getTimezoneOffset() + 420) * 60000); }
+    function daysFrom(list, d) {
+        var t = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()), best = null;
+        list.forEach(function (x) { var p = x.split('-').map(Number); var k = Math.round((t - Date.UTC(p[0], p[1] - 1, p[2])) / 864e5); if (best === null || Math.abs(k) < Math.abs(best)) best = k; });
+        return best;
+    }
+    function seasonOf(d) {
+        var q = new URLSearchParams(location.search).get('mua');
+        if (q) return q;
+        var m = d.getMonth() + 1, day = d.getDate(), tet = daysFrom(TET, d), tt = daysFrom(TRUNG_THU, d);
+        if (tet !== null && tet >= -10 && tet <= 10) return 'tet';
+        if (tt !== null && tt >= -6 && tt <= 1) return 'trungthu';
+        if (m === 11 && day >= 14 && day <= 20) return 'nhagiao';
+        if ((m === 3 && day >= 6 && day <= 8) || (m === 10 && day >= 18 && day <= 20)) return 'phunu';
+        if (m === 2 && day === 14) return 'valentine';
+        if (m === 12 || (m === 1 && day === 1)) return 'noel';
+        return '';
+    }
+    function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+    function greeting(d, season) {
+        var m = d.getMonth() + 1, day = d.getDate(), tet = daysFrom(TET, d);
+        if (m === 11 && day === 20) return ['💐 Chúc mừng Ngày Nhà giáo Việt Nam, ' + TEACHER + '!', 'Cảm ơn cô vì những buổi dạy tận tâm.'];
+        if ((m === 3 && day === 8) || (m === 10 && day === 20)) return ['🌷 Chúc mừng ngày Phụ nữ, ' + TEACHER + '!', 'Chúc cô luôn xinh đẹp và vui vẻ.'];
+        if (m === 2 && day === 14) return ['💝 Valentine vui vẻ, ' + TEACHER + '!', 'Chúc cô một ngày thật ngọt ngào.'];
+        if (m === 12 && (day === 24 || day === 25)) return ['🎄 Giáng sinh an lành, ' + TEACHER + '!', 'Chúc cô một mùa Noel ấm áp.'];
+        if (m === 1 && day === 1) return ['🎆 Chúc mừng năm mới, ' + TEACHER + '!', 'Chúc cô một năm mới thật nhiều niềm vui.'];
+        if (tet !== null && tet >= 0 && tet <= 6) return ['🧧 Chúc mừng năm mới, ' + TEACHER + '!', 'An khang thịnh vượng, vạn sự như ý.'];
+        if (season === 'trungthu' && daysFrom(TRUNG_THU, d) === 0) return ['🏮 Trung thu vui vẻ, ' + TEACHER + '!', 'Chúc cô một đêm trăng rằm thật đẹp.'];
+        var qh = Number(new URLSearchParams(location.search).get('gio'));
+        var h = qh >= 0 && qh <= 23 && new URLSearchParams(location.search).has('gio') ? qh : d.getHours();
+        if (h >= 5 && h < 11) return ['☀️ Chào buổi sáng, ' + TEACHER + '!', pick(['Chúc cô buổi sáng nhiều năng lượng.', 'Chúc cô một ngày dạy thật suôn sẻ.', 'Cà phê chưa cô? Chúc cô buổi học vui vẻ.'])];
+        if (h >= 11 && h < 13) return ['🌤️ Chào buổi trưa, ' + TEACHER + '!', pick(['Nhớ ăn trưa đầy đủ nha cô.', 'Chúc cô buổi trưa thật thong thả.'])];
+        if (h >= 13 && h < 18) return ['⛅ Chào buổi chiều, ' + TEACHER + '!', pick(['Chúc cô buổi chiều thật nhẹ nhàng.', 'Chúc cô buổi dạy chiều suôn sẻ.'])];
+        if (h >= 18 && h < 23) return ['🌙 Chào buổi tối, ' + TEACHER + '!', pick(['Chúc cô buổi dạy vui vẻ.', 'Dạy xong nhớ về sớm nghỉ ngơi nha cô.', 'Chúc cô buổi tối thật nhẹ nhàng.'])];
+        return ['🌙 Khuya rồi, ' + TEACHER + '!', 'Xong việc nhớ đi ngủ sớm nha cô.'];
+    }
+    var MAI = '<svg width="16" height="16" viewBox="0 0 20 20"><g fill="#FFD23F">' +
+        [0, 72, 144, 216, 288].map(function (a) { return '<ellipse cx="10" cy="4.6" rx="3.4" ry="4.4" transform="rotate(' + a + ' 10 10)"/>'; }).join('') +
+        '</g><circle cx="10" cy="10" r="2.2" fill="#E07A00"/></svg>';
+    var PETAL = function (c) { return '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 0 C10 3 10 9 6 12 C2 9 2 3 6 0Z" fill="' + c + '"/></svg>'; };
+    var LANTERN = '<svg width="20" height="34" viewBox="0 0 20 34"><line x1="10" y1="0" x2="10" y2="8" stroke="#FCD34D" stroke-width="1.2"/><rect x="6" y="7" width="8" height="3" fill="#FCD34D"/><ellipse cx="10" cy="19" rx="8" ry="9" fill="#E11D48"/><path d="M10 10 V28 M5 12 Q3 19 5 26 M15 12 Q17 19 15 26" stroke="#FB7185" stroke-width="1" fill="none"/><rect x="6" y="27" width="8" height="2.5" fill="#FCD34D"/><line x1="10" y1="29" x2="10" y2="34" stroke="#FCD34D" stroke-width="1.2"/></svg>';
+    function decorate(season) {
+        var box = $('deco');
+        if (!box || !season) return;
+        var w = box.offsetWidth || window.innerWidth, n = w < 600 ? 9 : 20, html = '';
+        if (season === 'trungthu') {
+            var spots = w < 600 ? [0.66, 0.84] : [0.34, 0.45, 0.56, 0.67, 0.78];
+            for (var j = 0; j < spots.length; j++) {
+                var x = spots[j] * w;
+                html += '<i class="hang" style="left:' + Math.round(x) + 'px;--w:-' + (j * 0.7).toFixed(1) + 's">' + LANTERN + '</i>';
+            }
+            box.innerHTML = html;
+            return;
+        }
+        for (var i = 0; i < n; i++) {
+            var item = season === 'noel' ? '<span style="color:#fff;font-size:' + (9 + Math.round(Math.random() * 9)) + 'px">❄</span>'
+                : season === 'tet' ? MAI
+                : season === 'nhagiao' ? PETAL(pick(['#FDA4AF', '#FECDD3', '#FDE68A']))
+                : season === 'phunu' || season === 'valentine' ? PETAL(pick(['#F9A8D4', '#FBCFE8', '#F472B6']))
+                : '';
+            if (!item) return;
+            var left = Math.round(Math.random() * w), dur = (7 + Math.random() * 7).toFixed(1), wait = (-Math.random() * 14).toFixed(1);
+            html += '<i style="left:' + left + 'px;--d:' + dur + 's;--w:' + wait + 's;--x:' + Math.round(Math.random() * 60 - 30) + 'px;--r:' + Math.round(Math.random() * 360 - 180) + 'deg;--y:' + Math.round(4 + Math.random() * 40) + 'px">' + item + '</i>';
+        }
+        box.innerHTML = html;
+    }
+    function initGreeting() {
+        try {
+            var d = vnNow(), season = seasonOf(d), g = greeting(d, season);
+            var el = $('greet');
+            el.textContent = g[0];
+            var sub = document.createElement('span'); sub.textContent = g[1]; el.appendChild(sub);
+            decorate(season);
+        } catch (e) {}
+    }
+
     function setStep(n) {
         for (var i = 1; i <= 3; i++) {
             var dot = $('dot' + i), lbl = $('lbl' + i);
@@ -1556,6 +1653,7 @@ function eggSVG(sp, cracks, cls) {
         $('generate-btn').addEventListener('click', function () { dinoWarmed = false; generateQR(false); });
         $('dino-mini').addEventListener('click', function () { if (dinoState) showDino(null); });
         loadDino();
+        initGreeting();
         try { $('topbar-date').textContent = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }); } catch (e) {}
         // Xem thử (không tính buổi, không lưu gì): mở trang với đuôi #xem-thu-trung
         if (location.hash === '#xem-thu-trung') setTimeout(demoDino, 600);
