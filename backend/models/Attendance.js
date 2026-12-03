@@ -16,6 +16,11 @@ const attendancesSchema = new mongoose.Schema({
   },
   deviceFingerprint: { type: String, required: true },
   status: { type: String, default: "present" },
+  // "scan" = sinh viên tự quét mã, "manual" = giảng viên điểm danh tay
+  method: { type: String, default: "scan" },
+  // Điểm danh cuối giờ: giờ xác nhận còn ở lớp, và cách xác nhận ("scan" hoặc "manual")
+  endAt: { type: String, default: "" },
+  endMethod: { type: String, default: "" },
   studentId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
 }, {
   timestamps: true
