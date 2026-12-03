@@ -79,9 +79,10 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         /* Đèn nhấp nháy trên cây thông góc dưới */
         .xmas-tree { position: relative; display: block; line-height: 0; align-self: flex-end; }
         .xmas-tree svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-        .xmas-tree .tl { animation: treeBlink 1.2s ease-in-out infinite alternate; }
+        .xmas-tree .tl { animation: treeBlink 1s steps(1, end) infinite; }
+        .xmas-tree .tl.b2 { animation-delay: -0.5s; }
         .xmas-tree .ts { transform-box: fill-box; transform-origin: center; animation: starGlow 1.8s ease-in-out infinite alternate; }
-        @keyframes treeBlink { 0% { opacity: 0.15; } 100% { opacity: 1; } }
+        @keyframes treeBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
         @keyframes starGlow { from { opacity: 0.2; transform: scale(0.85); } to { opacity: 0.85; transform: scale(1.15); } }
         .xmas-left { position: absolute; left: 14px; bottom: 8px; pointer-events: none; }
         @media (max-width: 767px) { .page-snow { display: none; } .xmas-corner img.t { width: 46px; } .xmas-corner img.g { width: 30px; } .xmas-left img { width: 48px; } }
@@ -510,13 +511,15 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
     // Đèn nhấp nháy phủ lên đúng các chấm đèn vàng của hình cây thông (toạ độ theo hình gốc 133 x 160)
     function treeLights() {
         var pts = [[46.4,40.4],[83.3,42.8],[53.6,47.6],[76.1,50.8],[63.5,51.7],[39.2,70.2],[94.4,72.4],[47.6,77.1],[83.4,78.4],[71,82],[58.2,82.8],[27.6,92.8],[109.2,94.5],[100.2,101.2],[35.9,103.3],[90,106.5],[48.4,108.2],[76.9,110.9],[61.9,112.7]];
-        var cols = ['#FFF3B0', '#FF5A6E', '#7FDBFF', '#FFE45C', '#8CFF9E'];
-        var s = '<svg viewBox="0 0 133 160" aria-hidden="true"><circle class="ts" cx="63.7" cy="12" r="11" fill="#FFF6B0"/>';
+        var cols = ['#FFF6C2', '#FF3B55', '#5CD3FF', '#FFE03A', '#5CFF7A'];
+        var s = '<svg viewBox="0 0 133 160" aria-hidden="true"><circle class="ts" cx="63.7" cy="12" r="13" fill="#FFF3A0"/>';
+        // Hai nhóm đèn sáng xen kẽ nhau, như dây đèn chạy
         for (var i = 0; i < pts.length; i++) {
-            var c = cols[i % cols.length], d = ((i * 7) % 10) * 0.15;
-            s += '<g class="tl" style="animation-delay:-' + d.toFixed(2) + 's;animation-duration:' + (0.9 + (i % 4) * 0.25).toFixed(2) + 's">' +
-                '<circle cx="' + pts[i][0] + '" cy="' + pts[i][1] + '" r="4.6" fill="' + c + '" opacity="0.45"/>' +
-                '<circle cx="' + pts[i][0] + '" cy="' + pts[i][1] + '" r="2.3" fill="' + c + '"/></g>';
+            var c = cols[i % cols.length];
+            s += '<g class="tl' + (i % 2 ? ' b2' : '') + '">' +
+                '<circle cx="' + pts[i][0] + '" cy="' + pts[i][1] + '" r="8" fill="' + c + '" opacity="0.5"/>' +
+                '<circle cx="' + pts[i][0] + '" cy="' + pts[i][1] + '" r="4.2" fill="' + c + '"/>' +
+                '<circle cx="' + (pts[i][0] - 1.2) + '" cy="' + (pts[i][1] - 1.2) + '" r="1.4" fill="#fff"/></g>';
         }
         return s + '</svg>';
     }
@@ -544,7 +547,7 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         ps.innerHTML = h; document.body.insertBefore(ps, document.body.firstChild);
         // Cây thông, hộp quà, người tuyết ở hai góc dưới khung chính
         var card = document.querySelector('.page');
-        card.insertAdjacentHTML('beforeend', '<div class="xmas-corner" aria-hidden="true"><img class="g" src="' + XMAS_IMG.gift + '" width="40" alt=""><span class="xmas-tree"><img class="t" src="' + XMAS_IMG.tree + '" width="66" alt="">' + treeLights() + '</span><img class="g" src="' + XMAS_IMG.gift + '" width="32" alt="" style="transform:scaleX(-1)"></div>' +
+        card.insertAdjacentHTML('beforeend', '<div class="xmas-corner" aria-hidden="true"><img class="g" src="' + XMAS_IMG.gift + '" width="40" alt=""><span class="xmas-tree"><img class="t" src="' + XMAS_IMG.tree + '" width="84" alt="">' + treeLights() + '</span><img class="g" src="' + XMAS_IMG.gift + '" width="32" alt="" style="transform:scaleX(-1)"></div>' +
             '<div class="xmas-left" aria-hidden="true"><img id="xmas-snowman" src="' + XMAS_IMG.snowman + '" width="70" alt=""></div>');
         {
             var pre = new Image(); pre.onload = function () { var el = $('xmas-snowman'); if (el) el.src = XMAS_SNOWMAN_ANIM; }; pre.src = XMAS_SNOWMAN_ANIM;
