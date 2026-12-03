@@ -241,7 +241,8 @@ app.use(
         "img-src": [
           "'self'",
           "data:",
-          "https://ui-avatars.com"
+          "https://ui-avatars.com",
+          "https://fonts.gstatic.com"
         ]
       }
     }
@@ -1383,6 +1384,81 @@ app.post('/api/export/checkout/:id', async (req, res) => {
     res.json({ status: 'success', endAt: set.endAt, endMethod: set.endMethod });
   } catch (error) {
     console.error('Manual checkout error:', error);
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+// ===== Ấp trứng khủng long (trang giáo viên) =====
+const Dino = require('./models/Dino');
+const DINO_IDS = ['rex', 'tri', 'brachio', 'stego', 'ankylo', 'para', // 6 bé khủng long
+  'penguin', 'chick', 'turtle', 'owl', 'flamingo', 'peacock', 'parrot', 'dragon']; // các bé khác
+const DINO_HATCH = 2, DINO_KID = 3, DINO_ADULT = 4; // buổi 1 trứng nứt, buổi 2 nở, buổi 3 lớn, buổi 4 tốt nghiệp
+const DINO_MIN_GAP_MS = process.env.DINO_GAP_MS !== undefined ? Number(process.env.DINO_GAP_MS) : 20 * 60 * 1000; // hai lần ấp cách nhau ít nhất 20 phút (tránh bấm nhiều lần trong một buổi)
+function shuffled(a) { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; }
+function nextSpecies(state) {
+  const done = new Set((state.done || []).map(c => c.species));
+  let order = (state.order || []).filter(x => DINO_IDS.includes(x));
+  // thêm các bé mới (chưa có trong thứ tự cũ) vào cuối, xáo ngẫu nhiên
+  order = order.concat(shuffled(DINO_IDS.filter(x => !order.includes(x))));
+  const fresh = order.find(x => !done.has(x) && x !== state.species);
+  return { species: fresh || shuffled(DINO_IDS.filter(x => x !== state.species))[0], order };
+}
+async function getDino() {
+  let d = await Dino.findOne({ key: 'main' });
+  if (!d) {
+    const order = shuffled(DINO_IDS);
+    d = await Dino.create({ key: 'main', species: order[0], points: 0, name: '', order, done: [], lastWarmAt: null });
+  }
+  return d;
+}
+function dinoView(d) {
+  return { species: d.species, points: d.points || 0, name: d.name || '', collection: (d.done || []).map(c => ({ species: c.species, name: c.name, doneAt: c.doneAt })),
+    hatchAt: DINO_HATCH, kidAt: DINO_KID, adultAt: DINO_ADULT };
+}
+
+// Xem trạng thái (ai cũng xem được, không có dữ liệu sinh viên)
+app.get('/api/dino', async (req, res) => {
+  try { res.json({ status: 'success', dino: dinoView(await getDino()) }); }
+  catch (error) { console.error('Dino get error:', error); res.status(500).json({ status: 'error', message: error.message }); }
+});
+
+// Ấp thêm một buổi (cần mật khẩu giảng viên)
+app.post('/api/export/dino/warm', async (req, res) => {
+  try {
+    const d = await getDino();
+    const last = d.lastWarmAt ? new Date(d.lastWarmAt).getTime() : 0;
+    if (Date.now() - last < DINO_MIN_GAP_MS) return res.json({ status: 'success', skipped: true, dino: dinoView(d) });
+    const before = dinoView(d);
+    let points = (d.points || 0) + 1;
+    let event = points < DINO_HATCH ? 'crack' : points === DINO_HATCH ? 'hatch' : points < DINO_KID ? 'grow' : points === DINO_KID ? 'evolve' : points < DINO_ADULT ? 'grow' : 'graduate';
+    const set = { points, lastWarmAt: new Date() };
+    let graduated = null;
+    if (event === 'graduate') {
+      graduated = { species: d.species, name: d.name || '', doneAt: todayVN() };
+      const nx = nextSpecies(d);
+      set.done = (d.done || []).map(c => ({ species: c.species, name: c.name, doneAt: c.doneAt })).concat([graduated]);
+      set.species = nx.species; set.order = nx.order; set.points = 0; set.name = '';
+    }
+    await Dino.updateOne({ key: 'main' }, { $set: set });
+    const after = dinoView(await Dino.findOne({ key: 'main' }));
+    res.json({ status: 'success', event, before, dino: after, graduated });
+  } catch (error) {
+    console.error('Dino warm error:', error);
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+// Đặt tên cho bé khủng long vừa nở
+app.post('/api/export/dino/name', async (req, res) => {
+  try {
+    const name = String((req.body && req.body.name) || '').trim().replace(/\s+/g, ' ').slice(0, 24);
+    if (!name) return res.status(400).json({ status: 'error', message: 'Hãy nhập tên' });
+    const d = await getDino();
+    if ((d.points || 0) < DINO_HATCH) return res.status(400).json({ status: 'error', message: 'Trứng chưa nở' });
+    await Dino.updateOne({ key: 'main' }, { $set: { name } });
+    res.json({ status: 'success', name });
+  } catch (error) {
+    console.error('Dino name error:', error);
     res.status(500).json({ status: 'error', message: error.message });
   }
 });
