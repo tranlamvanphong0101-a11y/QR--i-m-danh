@@ -686,6 +686,39 @@ app.get('/verify-attendance', (req, res) => {
     }
 });
 
+// --- Chuyển sang Chrome/Safari mà không phải quét lại ---
+// Sinh viên lỡ mở bằng Zalo, Samsung Internet, Cốc Cốc... bấm "Mở bằng Chrome/Safari":
+// trình duyệt cũ xin một mã chuyển (dùng 1 lần, hết hạn sau 90 giây) gắn với đúng vé quét của mình,
+// trình duyệt mới mở /h/<mã> và nhận lại vé đó. Vé vẫn chỉ dùng được 1 lần và vẫn phải qua kiểm tra vị trí.
+const HANDOFF_TTL_MS = 90 * 1000;
+const handoffCodes = new Map(); // mã -> { ticket, expiresAt }
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, h] of handoffCodes) if (h.expiresAt < now) handoffCodes.delete(k);
+}, 60 * 1000).unref();
+
+const handoffLimiter = rateLimit({ windowMs: 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false });
+
+app.post('/api/handoff', handoffLimiter, (req, res) => {
+  const chk = checkStudentTicket(req);
+  if (chk.error) return res.status(400).json({ status: 'error', message: chk.error });
+  const code = crypto.randomBytes(12).toString('hex');
+  handoffCodes.set(code, { ticket: req.body.ticket, expiresAt: Date.now() + HANDOFF_TTL_MS });
+  res.json({ status: 'success', code, expiresIn: HANDOFF_TTL_MS });
+});
+
+app.get('/h/:code', handoffLimiter, (req, res) => {
+  const page = (title, text) => res.status(400).send('<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:sans-serif;text-align:center;padding:40px 20px"><h2>' + title + '</h2><p>' + text + '</p></body>');
+  const code = String(req.params.code || '');
+  const h = handoffCodes.get(code);
+  handoffCodes.delete(code); // chỉ dùng 1 lần
+  if (!h || h.expiresAt < Date.now()) return page('Liên kết đã hết hạn', 'Hãy mở Camera và quét lại mã đang chiếu trên màn hình.');
+  const t = scanTickets.get(h.ticket);
+  if (!t || t.expiresAt < Date.now()) return page('Mã QR đã hết hạn', 'Hãy mở Camera và quét lại mã đang chiếu trên màn hình.');
+  res.cookie(COOKIE_TICKET, h.ticket, cookieOpts(req, Math.max(1000, t.expiresAt - Date.now())));
+  res.redirect(`/index.html?sessionId=${encodeURIComponent(t.sessionId)}&ticket=${h.ticket}`);
+});
+
 function getDistanceFromLatLngInMeters(lat1, lng1, lat2, lng2) {
     const toRad = angle => (angle * Math.PI) / 180;
     const R = 6371000;
