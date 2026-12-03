@@ -1449,6 +1449,17 @@ app.post('/api/export/dino/warm', async (req, res) => {
 });
 
 // Đặt tên cho bé khủng long vừa nở
+// Đặt lại phần ấp trứng: xóa trứng đang ấp và bộ sưu tập, bắt đầu lại từ quả trứng mới
+app.post('/api/export/dino/reset', async (req, res) => {
+  try {
+    await Dino.deleteMany({ key: 'main' });
+    res.json({ status: 'success', dino: dinoView(await getDino()) });
+  } catch (error) {
+    console.error('Dino reset error:', error);
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
 app.post('/api/export/dino/name', async (req, res) => {
   try {
     const name = String((req.body && req.body.name) || '').trim().replace(/\s+/g, ' ').slice(0, 24);

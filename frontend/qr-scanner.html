@@ -409,7 +409,7 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         expiryInterval = setInterval(function () { remaining -= 1000; show(); }, 1000);
     }
 
-    function showError(message) { $('error-message').textContent = message; }
+    function showError(message) { $('error-message').style.color = ''; $('error-message').textContent = message; }
     function clearError() { $('error-message').textContent = ''; }
 
     // Đổi giao diện phần mã QR: 'create' (đang chọn bán kính), 'live' (đang chiếu mã), 'closed' (đã đóng mã)
@@ -1241,8 +1241,8 @@ function eggSVG(sp, cracks, cls) {
             var v = $('d-name-in').value.trim();
             if (!v) { $('d-name-in').focus(); return; }
             try {
-                await adminCall('POST', '/api/export/dino/name', { name: v });
-                now.name = v; dinoState = now; renderDinoMini();
+                if (!(res && res.demo)) await adminCall('POST', '/api/export/dino/name', { name: v });
+                now.name = v; if (!(res && res.demo)) { dinoState = now; renderDinoMini(); }
                 $('d-name-msg').textContent = 'Đã đặt tên: ' + v;
                 if (ev === 'hatch' || ev === 'view') $('d-title').textContent = v;
             } catch (e) { $('d-name-msg').textContent = e.message; }
@@ -1271,6 +1271,7 @@ function eggSVG(sp, cracks, cls) {
             document.removeEventListener('keydown', onKey);
             ov.remove();
             document.querySelectorAll('.d-float').forEach(function (h) { h.remove(); });
+            if (res && res.onClose) res.onClose();
         }
         function onKey(e) { if (e.key === 'Escape') close(); }
         $('d-ok').addEventListener('click', close);
@@ -1278,8 +1279,60 @@ function eggSVG(sp, cracks, cls) {
         document.addEventListener('keydown', onKey);
         setTimeout(function () { try { (needName ? $('d-name-in') : $('d-ok')).focus({ preventScroll: true }); } catch (e) {} }, 700);
     }
+    // Chạy thử cả 4 buổi của một bé ngẫu nhiên, chỉ hiện trên máy này, không gửi gì lên máy chủ
+    function demoDino() {
+        var sp = DINO_SPECIES[Math.floor(Math.random() * DINO_SPECIES.length)].id;
+        var nx = DINO_SPECIES[Math.floor(Math.random() * DINO_SPECIES.length)].id;
+        function st(p, name, col) { return { species: sp, points: p, name: name || '', collection: col || [] }; }
+        var steps = [
+            { event: 'crack', before: st(0), dino: st(1) },
+            { event: 'hatch', before: st(1), dino: st(2) },
+            { event: 'evolve', before: st(2, 'Bé Thử'), dino: st(3, 'Bé Thử') },
+            { event: 'graduate', before: st(3, 'Bé Thử'), dino: { species: nx, points: 0, name: '', collection: [{ species: sp, name: 'Bé Thử' }] } }
+        ];
+        var i = 0;
+        (function next() {
+            if (i >= steps.length) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} return; }
+            var r = steps[i++]; r.demo = true; r.onClose = function () { setTimeout(next, 300); };
+            showDino(r);
+        })();
+    }
+    function resetDinoAsk() {
+        try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+        var modal = $('confirmModal'), ok = $('cm-ok'), input = $('cm-input'), wrap = $('cm-typeWrap'), lab = wrap.querySelector('label');
+        var okHtml = ok.innerHTML, labTxt = lab.textContent;
+        $('cm-title').textContent = 'Đặt lại phần ấp trứng';
+        $('cm-text').textContent = 'Trứng đang ấp và bộ sưu tập sẽ bị xóa, bắt đầu lại từ một quả trứng mới (được giấu kín cho tới buổi học đầu tiên).';
+        lab.textContent = 'Mật khẩu giảng viên';
+        input.type = 'password'; input.value = $('adminPassword').value || '';
+        ok.textContent = 'Đặt lại'; ok.disabled = !input.value;
+        wrap.classList.remove('hidden');
+        modal.classList.remove('hidden');
+        setTimeout(function () { input.focus(); }, 50);
+        function close() {
+            modal.classList.add('hidden'); wrap.classList.add('hidden');
+            ok.innerHTML = okHtml; lab.textContent = labTxt; input.type = 'text'; input.value = '';
+            ok.onclick = null; $('cm-cancel').onclick = null; input.oninput = null;
+        }
+        input.oninput = function () { ok.disabled = !input.value; };
+        $('cm-cancel').onclick = close;
+        ok.onclick = async function () {
+            var pw = input.value, hadPw = !!$('adminPassword').value;
+            close();
+            $('adminPassword').value = pw;
+            try {
+                var r = await adminCall('POST', '/api/export/dino/reset');
+                dinoState = r.dino; dinoWarmed = false; renderDinoMini();
+                if (!hadPw) $('adminPassword').value = '';
+                showError('Đã đặt lại: có một quả trứng mới, đang được giấu kín cho tới buổi học đầu tiên.');
+                $('error-message').style.color = '#047857';
+            } catch (e) {
+                showError('Chưa đặt lại được: ' + e.message);
+            }
+        };
+    }
     async function warmDino() {
-        if (dinoWarmed || !lastRows.length) return;
+        if (dinoWarmed) return;
         dinoWarmed = true;
         try {
             var r = await adminCall('POST', '/api/export/dino/warm');
@@ -1305,7 +1358,6 @@ function eggSVG(sp, cracks, cls) {
         $('panel-export').classList.remove('hidden');
         setStep(3);
         $('panel-export').scrollIntoView({ behavior: 'smooth' });
-        warmDino();
     }
 
     async function doExport() {
@@ -1352,6 +1404,8 @@ function eggSVG(sp, cracks, cls) {
             setMsg('Đã xuất file: ' + result.present + ' / ' + result.total + ' sinh viên có mặt' + (extra.length ? ' · ' + extra.join(' · ') : '') + ((result.manual || result.early) ? '. Chi tiết ở cột Ghi chú.' : '.'), true);
             lastExportedDate = date;
             lastExportedSchool = school;
+            // Xuất file thành công cho buổi hôm nay (có ít nhất 1 bạn) thì ấp trứng thêm 1 buổi
+            if (date === todayLocal() && (json.data || []).length) setTimeout(warmDino, 900);
             try { localStorage.setItem('school', school); } catch (e) {}
             $('deleteBtn').classList.remove('hidden');
             $('delete-hint').classList.remove('hidden');
@@ -1495,6 +1549,14 @@ function eggSVG(sp, cracks, cls) {
         $('generate-btn').addEventListener('click', function () { dinoWarmed = false; generateQR(false); });
         $('dino-mini').addEventListener('click', function () { if (dinoState) showDino(null); });
         loadDino();
+        // Xem thử (không tính buổi, không lưu gì): mở trang với đuôi #xem-thu-trung
+        if (location.hash === '#xem-thu-trung') setTimeout(demoDino, 600);
+        // Đặt lại phần ấp trứng về quả trứng mới: mở trang với đuôi #dat-lai-trung
+        if (location.hash === '#dat-lai-trung') setTimeout(resetDinoAsk, 600);
+        window.addEventListener('hashchange', function () {
+            if (location.hash === '#dat-lai-trung') resetDinoAsk();
+            else if (location.hash === '#xem-thu-trung') demoDino();
+        });
         $('bgm').addEventListener('error', function () { musicMissing = true; updateMusicBtn(); });
         $('music-btn').addEventListener('click', function () {
             musicOn = !musicOn;
