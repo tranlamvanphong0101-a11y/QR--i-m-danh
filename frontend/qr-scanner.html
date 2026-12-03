@@ -866,6 +866,15 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         return m ? (m[1].length === 1 ? '0' + m[1] : m[1]) + ':' + m[2] : s;
     }
 
+    // Đọc chữ trong ô an toàn: ô gộp (merge) còn trống làm thư viện Excel báo lỗi "reading 'toString'"
+    function cellText(cell) {
+        try {
+            var v = cell.value;
+            if (v === null || v === undefined) return '';
+            var t = cell.text;
+            return t === null || t === undefined ? '' : String(t);
+        } catch (e) { return ''; }
+    }
     async function buildWorkbook(ExcelJS, buffer, dateStr, records, school, opts) {
         var HEADER_ROW = 2, FIRST = 3, C_STT = 1, C_ID = 2, C_NAME = 3, C_TIME = 4, C_DATE = 5;
         opts = opts || {};
@@ -888,7 +897,7 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         // Dòng cuối của danh sách (dòng cuối cùng có MSSV)
         var last = FIRST - 1;
         for (var r = FIRST; r <= ws.rowCount; r++) {
-            if (normId(ws.getCell(r, C_ID).text)) last = r;
+            if (normId(cellText(ws.getCell(r, C_ID)))) last = r;
         }
         if (last < FIRST) throw new Error('Không thấy MSSV nào từ dòng 3 trở đi. Hãy kiểm tra lại file mẫu.');
 
@@ -904,11 +913,11 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         var anyNote = Object.keys(byId).some(function (k) { return noteFor(byId[k]); });
         var C_NOTE = 6;
         while (true) {
-            var htxt = String(ws.getCell(HEADER_ROW, C_NOTE).text || '').trim();
+            var htxt = cellText(ws.getCell(HEADER_ROW, C_NOTE)).trim();
             if (!htxt || htxt.toLowerCase() === 'ghi chú') break;
             C_NOTE++;
         }
-        var hasNoteCol = anyNote || String(ws.getCell(HEADER_ROW, C_NOTE).text || '').trim().toLowerCase() === 'ghi chú';
+        var hasNoteCol = anyNote || cellText(ws.getCell(HEADER_ROW, C_NOTE)).trim().toLowerCase() === 'ghi chú';
 
         // Xóa dữ liệu cũ của cột Thời gian, cột ngày và ghi chú (giữ nguyên định dạng)
         for (var rr = FIRST; rr <= last; rr++) {
@@ -918,7 +927,7 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         }
         if (hasNoteCol) {
             var hn = ws.getCell(HEADER_ROW, C_NOTE);
-            if (!String(hn.text || '').trim()) {
+            if (!cellText(hn).trim()) {
                 hn.value = 'Ghi chú';
                 hn.style = JSON.parse(JSON.stringify(ws.getCell(HEADER_ROW, C_NAME).style || {}));
             }
@@ -929,7 +938,7 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         var used = {};
         var present = 0;
         for (var row = FIRST; row <= last; row++) {
-            var key = normId(ws.getCell(row, C_ID).text);
+            var key = normId(cellText(ws.getCell(row, C_ID)));
             var rec = byId[key];
             if (rec) {
                 ws.getCell(row, C_TIME).value = shortTime(rec.time);
@@ -974,7 +983,7 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         hc.numFmt = 'dd/mm';
 
         // Ghi tên viết tắt trường vào A1 nếu ô này đang trống
-        if (school && !String(ws.getCell(1, 1).text || '').trim()) ws.getCell(1, 1).value = school;
+        if (school && !cellText(ws.getCell(1, 1)).trim()) ws.getCell(1, 1).value = school;
 
         // Tổng số có mặt ở E1, mở rộng vùng lọc
         ws.getCell(1, C_DATE).value = { formula: 'SUM(E' + FIRST + ':E' + newLast + ')', result: present };
@@ -1103,7 +1112,9 @@ function eggSVG(sp, cracks, cls) {
     }
     function renderDinoMini() {
         var b = $('dino-mini');
-        if (!dinoState) { b.classList.add('hidden'); return; }
+        // Giữ bí mật: chưa ấp buổi nào thì không hiện gì, để lần đầu kết thúc buổi học là bất ngờ
+        var started = dinoState && (dinoState.points > 0 || (dinoState.collection || []).length > 0);
+        if (!started) { b.classList.add('hidden'); return; }
         var lb = dinoLabel(dinoState);
         b.innerHTML = artOf(dinoState.species, dinoState.points) +
             '<span style="flex:1 1 auto;min-width:0"><b style="display:block;font-size:15px"></b>' +
