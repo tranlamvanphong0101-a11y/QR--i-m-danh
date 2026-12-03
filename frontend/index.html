@@ -64,8 +64,8 @@
         <div class="flex items-center gap-3 mb-5">
             <div style="width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--blue),var(--violet));color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;flex:none">TH</div>
             <div>
-                <h1 style="margin:0;font-size:22px;line-height:1.25;font-weight:800">Điểm danh</h1>
-                <p style="margin:2px 0 0;font-size:14px;color:var(--muted)">Điền thông tin để xác nhận có mặt</p>
+                <h1 id="pageTitle" style="margin:0;font-size:22px;line-height:1.25;font-weight:800">Điểm danh</h1>
+                <p id="pageSub" style="margin:2px 0 0;font-size:14px;color:var(--muted)">Điền thông tin để xác nhận có mặt</p>
             </div>
         </div>
         <div id="locBox" class="mb-5 rounded-2xl p-4 text-sm bg-amber-50 border border-amber-200 text-amber-800">
@@ -84,7 +84,8 @@
             <p id="bbNote" class="hidden mt-3" style="font-size:13px;color:var(--muted)"></p>
         </div>
         <form id="attendanceForm" class="space-y-5 hidden">
-            <fieldset style="border:0;margin:0;padding:0">
+            <p id="endWho" class="hidden" style="margin:0;padding:12px 14px;border-radius:14px;background:#EEF2FF;color:#1E3A8A;font-size:15px"></p>
+            <fieldset id="schoolField" style="border:0;margin:0;padding:0">
                 <legend class="lbl" style="padding:0">Chọn trường của bạn</legend>
                 <input type="hidden" id="school" value="">
                 <div class="school-grid">
@@ -102,7 +103,7 @@
                 <p id="missRoll" class="miss-msg hidden">Bạn chưa điền mã số sinh viên.</p>
             </div>
 
-            <div>
+            <div id="nameField">
                 <label for="name" class="lbl">Họ và tên</label>
                 <input type="text" id="name" placeholder="Như trong danh sách lớp" class="field" autocomplete="name">
                 <p id="missName" class="miss-msg hidden">Bạn chưa điền họ và tên.</p>
@@ -118,7 +119,7 @@
             <div class="success-check mx-auto mb-5 flex items-center justify-center" style="width:104px;height:104px;border-radius:999px;background:var(--ok);box-shadow:0 0 0 10px #D1FAE5">
                 <svg viewBox="0 0 52 52" width="58" height="58" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="check-path" d="M14 27 l8 8 l16 -18"/></svg>
             </div>
-            <h2 style="margin:12px 0 0;font-weight:800;color:var(--ok);font-size:clamp(1.25rem,6.2vw,1.75rem);white-space:nowrap">Điểm danh thành công!</h2>
+            <h2 style="margin:12px 0 0;font-weight:800;color:var(--ok);font-size:clamp(1.25rem,6.2vw,1.75rem);white-space:nowrap" id="okTitle">Điểm danh thành công!</h2>
             <p style="margin:6px 0 0;font-size:16px;color:var(--muted)">Bạn có thể tắt trang này.</p>
             <dl class="text-left" style="margin:20px 0 0;padding:4px 16px;border-radius:16px;background:var(--surface);border:1px solid var(--line)">
                 <div class="flex justify-between gap-3" style="padding:12px 0;border-bottom:1px solid var(--line)"><dt style="font-size:15px;color:var(--muted)">Họ và tên</dt><dd id="okName" style="margin:0;font-size:16px;font-weight:700;text-align:right;overflow-wrap:anywhere"></dd></div>
@@ -436,7 +437,7 @@
                 function () {
                     failed = false;
                     setStyle('ok');
-                    msg.innerHTML = 'Đã nhận vị trí. Bạn có thể điểm danh.';
+                    msg.innerHTML = new URLSearchParams(location.search).get('phase') === 'end' ? 'Đã nhận vị trí. Bấm nút bên dưới để xác nhận.' : 'Đã nhận vị trí. Bạn có thể điểm danh.';
                     help.classList.add('hidden');
                     retry.classList.add('hidden');
                     // Chỉ hiện ô điểm danh khi đã có vị trí

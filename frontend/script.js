@@ -12,6 +12,15 @@ function getSessionId() {
 
 const sessionId = getSessionId();
 const ticket = new URLSearchParams(window.location.search).get('ticket') || '';
+// "end" = mã điểm danh cuối giờ (xác nhận còn ở lớp)
+const phase = new URLSearchParams(window.location.search).get('phase') === 'end' ? 'end' : 'start';
+function todayVN() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }); }
+function loadLast() {
+    try { const v = JSON.parse(localStorage.getItem('att_last') || 'null'); return v && v.date === todayVN() ? v : null; } catch (e) { return null; }
+}
+function saveLast(name, universityRollNo, school) {
+    try { localStorage.setItem('att_last', JSON.stringify({ date: todayVN(), name, universityRollNo, school })); } catch (e) {}
+}
 // "Cấu hình máy" không phụ thuộc trình duyệt: dùng để phát hiện cùng một điện thoại mở bằng nhiều trình duyệt
 function getGpuInfo() {
     try {
@@ -136,10 +145,28 @@ document.addEventListener("DOMContentLoaded", () => {
     function resetButton() {
         isSubmitting = false;
         submitButton.disabled = false;
-        submitButton.innerHTML = `Xác nhận có mặt`;
+        submitButton.innerHTML = phase === 'end' ? `Xác nhận còn ở lớp` : `Xác nhận có mặt`;
+    }
+
+    if (phase === 'end') {
+        document.getElementById('pageTitle').textContent = 'Xác nhận còn ở lớp';
+        document.getElementById('pageSub').textContent = 'Điểm danh cuối giờ';
+        document.getElementById('schoolField').classList.add('hidden');
+        document.getElementById('nameField').classList.add('hidden');
+        const last = loadLast();
+        const who = document.getElementById('endWho');
+        if (last) {
+            document.getElementById('universityRollNo').value = last.universityRollNo;
+            who.textContent = 'Bạn: ' + last.name + ' · ' + last.universityRollNo + ' · ' + last.school;
+        } else {
+            who.textContent = 'Nhập MSSV bạn đã dùng để điểm danh đầu giờ. Phải dùng đúng điện thoại đã điểm danh đầu giờ.';
+        }
+        who.classList.remove('hidden');
+        resetButton();
     }
 
     function showSuccess(name, universityRollNo, school) {
+        if (phase === 'end') document.getElementById('okTitle').textContent = 'Đã xác nhận còn ở lớp!';
         document.getElementById("okName").textContent = name;
         document.getElementById("okId").textContent = universityRollNo;
         document.getElementById("okSchool").textContent = school;
@@ -171,9 +198,13 @@ document.addEventListener("DOMContentLoaded", () => {
         if (school) schoolHidden.value = school;
 
         const missing = [];
+        if (phase === 'end') {
+            if (!universityRollNo) missing.push({ msg: "missRoll", el: document.getElementById("universityRollNo"), text: "điền mã số sinh viên" });
+        } else {
         if (!school) missing.push({ msg: "missSchool", el: document.querySelector(".school-grid"), text: "chọn trường" });
         if (!universityRollNo) missing.push({ msg: "missRoll", el: document.getElementById("universityRollNo"), text: "điền mã số sinh viên" });
         if (!name) missing.push({ msg: "missName", el: document.getElementById("name"), text: "điền họ và tên" });
+        }
         if (missing.length) {
             missing.forEach(function (m) {
                 if (m.el) m.el.classList.add("miss");
@@ -229,6 +260,25 @@ document.addEventListener("DOMContentLoaded", () => {
             const best = samples.slice().sort((a, b) => (a.acc || 9999) - (b.acc || 9999))[0];
 
             submitButton.innerHTML = `Đang gửi...`;
+            if (phase === 'end') {
+                const r2 = await fetch('/mark-checkout', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        universityRollNo,
+                        location: { lat: best.lat, lng: best.lng, acc: best.acc },
+                        deviceFingerprint: fingerprint,
+                        env: getEnvInfo(priv),
+                        sessionId,
+                        ticket
+                    })
+                });
+                const d2 = await r2.json().catch(() => ({}));
+                if (!r2.ok) throw new Error(d2.message || 'Xác nhận không thành công');
+                showSuccess(d2.name || '', d2.universityRollNo || universityRollNo, d2.school || '');
+                resetButton();
+                return;
+            }
             const payload = {
                 name,
                 universityRollNo,
@@ -260,6 +310,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (SHOW_DASHBOARD) {
                 window.location.href = `/dashboard.html?rollNo=${encodeURIComponent(universityRollNo)}`;
             } else {
+                saveLast(name, universityRollNo, school);
                 showSuccess(name, universityRollNo, school);
             }
             resetButton();
