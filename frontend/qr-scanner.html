@@ -11,7 +11,7 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
     <meta name="google" content="notranslate">
     <title>Điểm danh QR</title>
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#6366f1">
+    <meta name="theme-color" content="#0B3A6E">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Điểm danh">
     <link rel="icon" type="image/png" href="/icon-192.png">
@@ -23,9 +23,9 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg: #F5F7FF; --surface: #FFFFFF; --line: #E2E8F0; --line-2: #94A3B8;
-            --ink: #0F172A; --ink-2: #334155; --muted: #475569;
-            --blue: #2563EB; --blue-ink: #1D4ED8; --violet: #7C3AED; --select: #EEF2FF; --violet-wash: #F3EEFF;
+            --bg: #EEF1F4; --surface: #FFFFFF; --line: #D7DCE2; --line-2: #9AA5B1;
+            --ink: #111827; --ink-2: #374151; --muted: #4B5563;
+            --navy: #0B3A6E; --blue: #0B4A8B; --blue-ink: #0B4A8B; --violet: #0B4A8B; --select: #E8EEF6; --violet-wash: #EEF2F7;
             --ok: #047857; --ok-wash: #ECFDF5; --warn: #B45309; --warn-wash: #FFF7ED; --bad: #B91C1C; --bad-wash: #FEF2F2;
             --font: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
             --ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -33,22 +33,34 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         html, body { overflow-x: clip; }
         body {
             min-height: 100vh; margin: 0; font-family: var(--font); color: var(--ink);
-            background: radial-gradient(1100px 600px at 0% 0%, #DBEAFE 0%, rgba(219,234,254,0) 60%), radial-gradient(900px 600px at 100% 100%, #EDE9FE 0%, rgba(237,233,254,0) 60%), var(--bg);
-            background-attachment: fixed;
+            background: var(--bg);
         }
-        ::selection { background: #EDE7FE; color: var(--ink); }
+        ::selection { background: #CFDCEC; color: var(--ink); }
         .ico { flex: none; }
         .hidden { display: none !important; }
-        .card { background: var(--surface); border: 1px solid #E0E7FF; box-shadow: 0 1px 2px rgba(15,23,42,0.05), 0 12px 32px rgba(49,46,129,0.08); }
-        .field { width: 100%; min-height: 48px; box-sizing: border-box; padding: 0.65rem 0.9rem; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 16px; font-family: var(--font); }
-        .field:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.18); }
+        .card { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; }
+        /* Thanh tiêu đề trên cùng */
+        .topbar { background: var(--navy); color: #fff; }
+        .topbar-in { max-width: 72rem; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 12px; }
+        .topbar-mark { width: 34px; height: 34px; border: 2px solid #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; flex: none; }
+        .topbar-name { font-weight: 700; font-size: 17px; white-space: nowrap; }
+        .topbar-date { margin-left: auto; font-size: 14px; color: rgba(255,255,255,0.85); }
+        .page { max-width: 72rem; margin: 24px auto; }
+        @media (max-width: 767px) { .page { margin: 12px; } .topbar-in { padding: 10px 16px; } .topbar-date { display: none; } }
+        /* Các bước dạng tab */
+        .tabs { display: flex; border-bottom: 1px solid var(--line); margin: -6px 0 24px; overflow-x: auto; scrollbar-width: none; }
+        .tab { display: flex; align-items: center; gap: 8px; padding: 10px 18px 12px; border-bottom: 3px solid transparent; margin-bottom: -1px; flex: none; }
+        .tab.on { border-bottom-color: var(--blue); }
+        @media (max-width: 480px) { .tabs { margin-left: -8px; margin-right: -8px; } .tab { flex: 1 1 auto; justify-content: center; padding: 10px 4px 12px; gap: 5px; } }
+        .field { width: 100%; min-height: 48px; box-sizing: border-box; padding: 0.65rem 0.9rem; border: 1px solid var(--line-2); border-radius: 4px; background: var(--surface); color: var(--ink); font-size: 16px; font-family: var(--font); }
+        .field:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(11, 74, 139, 0.2); }
         .lbl { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; color: var(--ink); margin-bottom: 6px; }
         .lbl .ico { color: var(--muted); }
-        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 12px; font-size: 16px; font-weight: 700; font-family: var(--font); cursor: pointer; transition: background-color 150ms ease, box-shadow 150ms ease, transform 120ms var(--ease), opacity 150ms ease; }
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 4px; font-size: 16px; font-weight: 700; font-family: var(--font); cursor: pointer; transition: background-color 150ms ease, box-shadow 150ms ease, transform 120ms var(--ease), opacity 150ms ease; }
         .btn:active { transform: scale(0.98); }
         .btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
-        .btn-primary { color: #fff; border: 0; background: linear-gradient(135deg, var(--blue), var(--violet)); box-shadow: 0 6px 16px rgba(79, 70, 229, 0.25); }
-        .btn-primary:hover { box-shadow: 0 8px 22px rgba(79, 70, 229, 0.35); }
+        .btn-primary { color: #fff; border: 0; background: var(--blue); }
+        .btn-primary:hover { background: #08386A; }
         .btn-ok { color: #fff; border: 0; background: var(--ok); }
         .btn-ok:hover { background: #065F46; }
         .btn-danger { color: #fff; border: 0; background: var(--bad); }
@@ -56,34 +68,37 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         .btn-soft { color: var(--ink); background: var(--surface); border: 1px solid var(--line-2); font-weight: 600; }
         .btn-soft:hover { background: #F8FAFC; }
         .btn-link { min-height: 44px; color: var(--blue-ink); background: transparent; border: 0; font-weight: 600; font-size: 15px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; font-family: var(--font); }
-        .btn-link:hover { color: var(--violet); }
+        .btn-link:hover { color: #08386A; }
         .btn-quiet { min-height: 44px; color: var(--muted); background: transparent; border: 0; font-size: 14px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; font-family: var(--font); }
-        button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #A5B4FC; outline-offset: 2px; }
+        button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #7FA3CC; outline-offset: 2px; }
         .spinner { animation: spin 1s linear infinite; }
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-        .qr-frame { padding: 8px; border-radius: 28px; background: linear-gradient(135deg, #38BDF8, var(--blue) 45%, var(--violet)); }
-        .step-dot { width: 2rem; height: 2rem; border-radius: 9999px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.9rem; background: #E2E8F0; color: var(--ink-2); }
-        .step-dot.active { background: linear-gradient(135deg, var(--blue), var(--violet)); color: #fff; }
-        .step-dot.done { background: var(--ok); color: #fff; }
-        .step-label { font-size: 0.8rem; color: var(--muted); margin-top: 0.3rem; font-weight: 600; }
-        .step-label.active { color: var(--blue-ink); }
-        .banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; font-size: 15px; font-weight: 600; }
+        .qr-frame { padding: 12px; border-radius: 4px; background: #fff; border: 1px solid var(--line); }
+        .step-dot { width: 22px; height: 22px; border-radius: 2px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; background: #E3E7EC; color: var(--ink-2); flex: none; }
+        .step-dot.active { background: var(--blue); color: #fff; }
+        .step-dot.done { background: #1E7B4F; color: #fff; }
+        .step-dot .ico { width: 14px; height: 14px; }
+        .step-label { font-size: 15px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+        @media (max-width: 480px) { .step-label { font-size: 13px; letter-spacing: -0.01em; } }
+        @media (max-width: 380px) { .tab { padding: 10px 2px 12px; gap: 4px; } .step-dot { width: 18px; height: 18px; font-size: 11px; } .step-label { font-size: 12px; } }
+        .step-label.active { color: var(--navy); }
+        .banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 4px; font-size: 15px; font-weight: 600; }
         .banner-ok { background: var(--ok-wash); border: 1px solid #A7F3D0; color: #065F46; }
         .banner-warn { background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; }
         #live-last:empty { display: none; }
 .live-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
         .row-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
         .row-actions { display: flex; align-items: center; gap: 6px; }
-        .mini-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; min-width: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: 600 14px var(--font); cursor: pointer; }
+        .mini-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; min-width: 40px; padding: 0 12px; border-radius: 4px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: 600 14px var(--font); cursor: pointer; }
         .mini-btn:hover { background: #F8FAFC; }
         .mini-btn.icon { padding: 0; color: var(--muted); }
         .mini-btn.icon:hover { color: var(--bad); border-color: var(--bad); }
         .mini-btn.go { background: var(--blue-ink); border-color: var(--blue-ink); color: #fff; }
         .mini-btn.go:hover { background: #1E40AF; }
         .end-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; border-radius: 999px; background: #DCFCE7; color: #166534; border: 0; font: 700 13px var(--font); cursor: pointer; white-space: nowrap; }
-        .suspect-badge.manual { background: #E0E7FF; color: #3730A3; }
+        .suspect-badge.manual { background: #E3EAF3; color: #0B3A6E; }
         /* ===== Ấp trứng khủng long ===== */
-        .dino-mini { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 18px; padding: 10px 12px; border: 1px dashed #C4B5FD; border-radius: 16px; background: #FBFAFF; cursor: pointer; text-align: left; font-family: var(--font); color: var(--ink); }
+        .dino-mini { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 18px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 4px; background: #F7F9FB; cursor: pointer; text-align: left; font-family: var(--font); color: var(--ink); }
         .dino-mini:hover { background: #F5F3FF; }
         .dino-mini .d-art { width: 64px; height: 53px; flex: none; }
         .d-art { position: relative; display: block; }
@@ -122,19 +137,19 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         @keyframes dRise { 0% { transform: translateY(0); opacity: 0; } 10% { opacity: 1; } 100% { transform: translateY(-110vh) translateX(var(--x, 0px)) rotate(var(--r, 0deg)); opacity: 0; } }
         @media (prefers-reduced-motion: reduce) { .dino-ov, .dino-card, .d-in, .d-out, .d-wobble .egg-body, .d-shake .egg-body, .d-spark { animation: none !important; } .d-float, .d-spark { display: none; } .dino-bar i { transition: none; } }
         .tool-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 10px; }
-        .manual-form { border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 10px; background: #F8FAFF; }
+        .manual-form { border: 1px solid var(--line); border-radius: 4px; padding: 14px; margin-bottom: 10px; background: #F5F7FA; }
         .manual-grid { display: grid; grid-template-columns: 110px 1fr; gap: 8px; }
         @media (max-width: 480px) { .manual-grid { grid-template-columns: 1fr; } }
-        .early-opt { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 12px; cursor: pointer; font-size: 15px; }
+        .early-opt { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 4px; cursor: pointer; font-size: 15px; }
         .early-opt + .early-opt { margin-top: 8px; }
         .early-opt input { margin-top: 4px; width: 18px; height: 18px; accent-color: var(--blue-ink); }
         .avatar { width: 38px; height: 38px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex: none; }
-        .suspect-badge { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin-top: 4px; padding: 2px 10px; border-radius: 999px; background: #FEF3C7; color: #92400E; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .suspect-badge { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin-top: 4px; padding: 2px 10px; border-radius: 3px; background: #FEF3C7; color: #92400E; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .suspect-badge.bad { background: #FEE2E2; color: #991B1B; }
         .fig { font-variant-numeric: tabular-nums; }
-        .rotate-track { height: 6px; border-radius: 999px; background: #E0E7FF; overflow: hidden; }
-        .rotate-fill { height: 100%; width: 100%; background: linear-gradient(90deg, var(--blue), var(--violet)); transform-origin: left center; transition: transform 1s linear; }
-        @keyframes flashNew { 0% { background: #DDD6FE; } 100% { background: transparent; } }
+        .rotate-track { height: 6px; background: #DDE3EA; overflow: hidden; }
+        .rotate-fill { height: 100%; width: 100%; background: var(--blue); transform-origin: left center; transition: transform 1s linear; }
+        @keyframes flashNew { 0% { background: #D6E2F0; } 100% { background: transparent; } }
         .flash-new { animation: flashNew 2.5s var(--ease); }
         @keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.25); } 100% { transform: scale(1); } }
         .bump { display: inline-block; animation: bump .45s var(--ease); }
@@ -151,45 +166,36 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         }
     </style>
 </head>
-<body class="flex items-start justify-center p-4">
-    <div class="card w-full max-w-md md:max-w-6xl rounded-3xl p-6 md:p-8 my-4">
-
-        <div class="flex items-center gap-3 mb-5">
-            <div style="width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--blue),var(--violet));color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px">TH</div>
-            <span style="font-size:18px;font-weight:700">Điểm danh</span>
+<body>
+    <header class="topbar">
+        <div class="topbar-in">
+            <span class="topbar-mark" aria-hidden="true">TH</span>
+            <span class="topbar-name">Điểm danh QR</span>
+            <span id="topbar-date" class="topbar-date"></span>
         </div>
+    </header>
+    <div class="card page p-5 md:p-8">
 
         <!-- Thanh các bước -->
-        <div class="flex items-start justify-between mb-6 px-2">
-            <div class="flex flex-col items-center flex-1">
-                <div id="dot1" class="step-dot active">1</div>
-                <div id="lbl1" class="step-label active">Tạo mã QR</div>
-            </div>
-            <div class="flex-1 h-0.5 mt-4" style="background:var(--line)"></div>
-            <div class="flex flex-col items-center flex-1">
-                <div id="dot2" class="step-dot">2</div>
-                <div id="lbl2" class="step-label">Sinh viên quét</div>
-            </div>
-            <div class="flex-1 h-0.5 mt-4" style="background:var(--line)"></div>
-            <div class="flex flex-col items-center flex-1">
-                <div id="dot3" class="step-dot">3</div>
-                <div id="lbl3" class="step-label">Xuất file</div>
-            </div>
-        </div>
+        <nav class="tabs" aria-label="Các bước">
+            <div class="tab on"><div id="dot1" class="step-dot active">1</div><div id="lbl1" class="step-label active">Tạo mã QR</div></div>
+            <div class="tab"><div id="dot2" class="step-dot">2</div><div id="lbl2" class="step-label">Sinh viên quét</div></div>
+            <div class="tab"><div id="dot3" class="step-dot">3</div><div id="lbl3" class="step-label">Xuất file</div></div>
+        </nav>
 
         <!-- Trên laptop: mã QR bên trái, danh sách / xuất file bên phải -->
         <div class="md:flex md:gap-10 md:items-start">
 
         <!-- BƯỚC 1: TẠO MÃ QR -->
-        <div id="panel-qr" class="text-center md:flex-1 md:min-w-0">
-            <h1 id="qr-title" style="margin:0;font-size:26px;line-height:1.25;font-weight:800">Tạo mã QR điểm danh</h1>
+        <div id="panel-qr" class="md:flex-1 md:min-w-0">
+            <h1 id="qr-title" style="margin:0;font-size:22px;line-height:1.3;font-weight:700">Tạo mã QR điểm danh</h1>
             <p id="qr-sub" style="margin:6px 0 20px;font-size:15px;color:var(--muted)">Chọn bán kính rồi bấm tạo mã để chiếu cho lớp</p>
 
             <div id="qr-wrap" class="hidden mb-4 mt-4">
-                <div class="flex justify-center">
+                <div class="flex justify-center md:justify-start">
                     <div class="qr-frame">
-                        <div class="relative qr-box rounded-3xl bg-white">
-                            <img id="qr-image" src="" alt="Mã QR điểm danh" class="w-full h-full rounded-3xl bg-white hidden">
+                        <div class="relative qr-box bg-white">
+                            <img id="qr-image" src="" alt="Mã QR điểm danh" class="w-full h-full bg-white hidden">
                             <div id="qr-loading" class="absolute inset-0 flex items-center justify-center hidden">
                                 <div class="spinner rounded-full h-12 w-12 border-t-4 border-b-4" style="border-color:var(--blue) transparent var(--blue) transparent"></div>
                             </div>
@@ -199,7 +205,7 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
             </div>
             <audio id="bgm" src="/nhac.mp3" loop preload="none"></audio>
 
-            <div id="session-info" class="hidden mb-4 mx-auto" style="max-width:486px">
+            <div id="session-info" class="hidden mb-4" style="max-width:510px">
                 <span id="session-id" class="hidden"></span>
                 <div class="rotate-track" role="progressbar" aria-label="Thời gian đến lần đổi mã" aria-valuemin="0" aria-valuemax="15"><div id="rotate-fill" class="rotate-fill"></div></div>
                 <div class="flex justify-between mt-2" style="font-size:15px;color:var(--muted)">
@@ -210,7 +216,7 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
             </div>
 
 
-            <div class="flex flex-wrap justify-center gap-2 mb-4">
+            <div class="flex flex-wrap gap-2 mb-4">
                 <button id="music-btn" type="button" class="btn btn-soft hidden" style="min-height:44px;font-size:15px"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg><span id="music-label">Nhạc: đang bật</span></button>
                 <button id="present-btn" type="button" class="btn btn-primary hidden" style="min-height:44px;font-size:15px"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>Chiếu toàn màn hình</button>
             </div>
@@ -218,7 +224,7 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
 
             <div id="error-message" role="alert" class="mb-3 min-h-6" style="color:var(--bad);font-weight:600;font-size:15px"></div>
 
-            <div id="qr-controls" class="max-w-sm mx-auto text-left">
+            <div id="qr-controls" class="max-w-sm text-left">
                 <label for="radius" class="lbl"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5"/><path d="M12 12l6-4"/></svg>Bán kính điểm danh</label>
                 <select id="radius" class="field mb-4">
                     <option value="50">50 mét (phòng nhỏ)</option>
@@ -243,7 +249,7 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
                     <p id="live-status" style="margin:2px 0 0;font-size:14px;color:var(--muted)">Tự cập nhật mỗi 5 giây (hôm nay)</p>
                 </div>
                 <div class="text-right" aria-live="polite">
-                    <span id="live-count" class="fig" style="font-size:52px;line-height:1;font-weight:800;color:var(--blue-ink)">0</span>
+                    <span id="live-count" class="fig" style="font-size:52px;line-height:1;font-weight:800;color:var(--navy)">0</span>
                     <span style="font-size:16px;font-weight:600;color:var(--muted)"> người</span>
                 </div>
             </div>
@@ -271,7 +277,7 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
                 </div>
                 <p id="manual-msg" role="status" class="mt-2" style="font-size:14px;min-height:1.2em"></p>
             </form>
-            <div id="live-list" class="max-h-64 md:max-h-[52vh] overflow-y-auto rounded-2xl text-gray-800 bg-white" style="border:1px solid var(--line)"></div>
+            <div id="live-list" class="max-h-64 md:max-h-[52vh] overflow-y-auto text-gray-800 bg-white" style="border:1px solid var(--line);border-radius:4px"></div>
             <button id="end-btn" class="btn btn-ok w-full mt-4" style="min-height:52px"><svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Kết thúc buổi &amp; xuất file</button>
         </div>
 
@@ -317,12 +323,12 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
     </div>
 
     <!-- Chế độ chiếu toàn màn hình -->
-    <div id="present" class="hidden fixed inset-0 z-40 flex flex-col items-center justify-center p-4 text-white" style="background:radial-gradient(circle at 15% 10%,rgba(125,211,252,.45),transparent 45%),radial-gradient(circle at 90% 85%,rgba(196,181,253,.55),transparent 50%),linear-gradient(160deg,#1D4ED8 0%,#4F46E5 55%,#6D28D9 100%);font-family:var(--font)">
+    <div id="present" class="hidden fixed inset-0 z-40 flex flex-col items-center justify-center p-4 text-white" style="background:#0B3A6E">
         <button id="present-exit" type="button" class="btn absolute top-4 right-4" style="min-height:44px;background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.35)"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Thoát</button>
         <h1 id="present-title" class="text-2xl md:text-4xl mb-3 text-center" style="font-weight:800">Quét mã QR để điểm danh</h1>
-        <div class="qr-frame" style="background:rgba(255,255,255,0.9)">
-            <div class="bg-white rounded-3xl flex items-center justify-center" style="width:min(calc(100vh - 300px),88vw);height:min(calc(100vh - 300px),88vw)">
-                <img id="present-img" src="" alt="Mã QR điểm danh" class="w-full h-full rounded-3xl">
+        <div class="qr-frame" style="border:0">
+            <div class="bg-white flex items-center justify-center" style="width:min(calc(100vh - 300px),88vw);height:min(calc(100vh - 300px),88vw)">
+                <img id="present-img" src="" alt="Mã QR điểm danh" class="w-full h-full">
             </div>
         </div>
         <div class="mt-4 flex flex-wrap items-center justify-center gap-x-10 gap-y-2">
@@ -336,7 +342,7 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
 
     <!-- Hộp xác nhận xóa (thay cho hộp thoại của trình duyệt, vì Chrome hay chặn hộp thoại) -->
     <div id="confirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(0,0,0,0.55)">
-        <div class="bg-white rounded-2xl shadow-2xl p-5 w-full max-w-sm">
+        <div class="bg-white p-5 w-full max-w-sm" style="border-radius:4px;box-shadow:0 12px 40px rgba(0,0,0,0.3)">
             <h3 id="cm-title" class="text-lg font-extrabold text-gray-900 mb-2">Xác nhận xóa</h3>
             <p id="cm-text" class="text-sm text-gray-700 mb-3"></p>
             <div id="cm-typeWrap" class="hidden mb-3">
@@ -373,6 +379,7 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
             var dot = $('dot' + i), lbl = $('lbl' + i);
             dot.className = 'step-dot' + (i < n ? ' done' : (i === n ? ' active' : ''));
             lbl.className = 'step-label' + (i === n ? ' active' : '');
+            dot.parentNode.classList.toggle('on', i === n);
             if (i < n) dot.innerHTML = "<svg class=\"ico\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg>"; else dot.textContent = String(i);
         }
     }
@@ -1549,6 +1556,7 @@ function eggSVG(sp, cracks, cls) {
         $('generate-btn').addEventListener('click', function () { dinoWarmed = false; generateQR(false); });
         $('dino-mini').addEventListener('click', function () { if (dinoState) showDino(null); });
         loadDino();
+        try { $('topbar-date').textContent = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }); } catch (e) {}
         // Xem thử (không tính buổi, không lưu gì): mở trang với đuôi #xem-thu-trung
         if (location.hash === '#xem-thu-trung') setTimeout(demoDino, 600);
         // Đặt lại phần ấp trứng về quả trứng mới: mở trang với đuôi #dat-lai-trung
