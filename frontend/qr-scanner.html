@@ -1148,19 +1148,10 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
         var ws = wb.worksheets[0];
         if (!ws) throw new Error('File Excel không có trang tính nào');
 
-        // Dòng cuối của danh sách: dòng cuối có MSSV thật.
-        // MSSV thật dài gần bằng nhau; các bảng phụ bên dưới (ví dụ bảng điểm có số 8, 10 ở cột B) bị bỏ qua.
-        var lens = [];
-        for (var r0 = FIRST; r0 <= ws.rowCount && lens.length < 40; r0++) {
-            var v0 = normId(cellText(ws.getCell(r0, C_ID)));
-            if (v0) lens.push(v0.length);
-        }
-        lens.sort(function (x, y) { return x - y; });
-        var idLen = lens.length ? lens[Math.floor(lens.length / 2)] : 0;
-        function isId(v) { return !!v && Math.abs(v.length - idLen) <= 2; }
+        // Dòng cuối của danh sách (dòng cuối cùng có MSSV)
         var last = FIRST - 1;
         for (var r = FIRST; r <= ws.rowCount; r++) {
-            if (isId(normId(cellText(ws.getCell(r, C_ID))))) last = r;
+            if (normId(cellText(ws.getCell(r, C_ID)))) last = r;
         }
         if (last < FIRST) throw new Error('Không thấy MSSV nào từ dòng 3 trở đi. Hãy kiểm tra lại file mẫu.');
 
@@ -1214,62 +1205,8 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
             }
         }
 
-        // Sinh viên gõ sai MSSV: tìm theo họ tên (hoặc MSSV chỉ sai một ký tự và trùng tên gọi)
-        function normName(v) {
-            return String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd')
-                .toLowerCase().replace(/\s+/g, ' ').trim();
-        }
-        function oneEditApart(a, b) {
-            if (a === b) return false;
-            if (Math.abs(a.length - b.length) > 1) return false;
-            var i = 0, j = 0, diff = 0;
-            while (i < a.length && j < b.length) {
-                if (a[i] === b[j]) { i++; j++; continue; }
-                if (++diff > 1) return false;
-                if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
-            }
-            return diff + (a.length - i) + (b.length - j) <= 1;
-        }
-        var freeRows = [];
-        for (var fr = FIRST; fr <= last; fr++) {
-            var fid = normId(cellText(ws.getCell(fr, C_ID)));
-            if (isId(fid) && !used[fid]) freeRows.push({ row: fr, id: fid, name: normName(cellText(ws.getCell(fr, C_NAME))) });
-        }
-        var fixedIds = 0, fixedList = [];
-        Object.keys(byId).filter(function (k) { return !used[k]; }).forEach(function (k) {
-            var rec = byId[k], nm = normName(rec.name), firstName = nm.split(' ').pop();
-            var hits = freeRows.filter(function (f) { return !f.taken && nm && f.name === nm; });
-            if (hits.length !== 1) hits = freeRows.filter(function (f) { return !f.taken && oneEditApart(k, f.id) && firstName && f.name.split(' ').pop() === firstName; });
-            if (hits.length !== 1) return;
-            var f = hits[0]; f.taken = true;
-            ws.getCell(f.row, C_TIME).value = shortTime(rec.time);
-            if (counts(rec)) { ws.getCell(f.row, C_DATE).value = 1; present++; }
-            var n2 = noteFor(rec);
-            n2 = (n2 ? n2 + '; ' : '') + 'Quét sai MSSV: ' + rec.universityRollNo;
-            if (!hasNoteCol) {
-                hasNoteCol = true;
-                var hn2 = ws.getCell(HEADER_ROW, C_NOTE);
-                if (!cellText(hn2).trim()) { hn2.value = 'Ghi chú'; hn2.style = JSON.parse(JSON.stringify(ws.getCell(HEADER_ROW, C_NAME).style || {})); }
-                if ((ws.getColumn(C_NOTE).width || 0) < 18) ws.getColumn(C_NOTE).width = 22;
-            }
-            ws.getCell(f.row, C_NOTE).value = n2;
-            if (endRound && !rec.endAt) early++;
-            if (rec.method === 'manual') manual++;
-            used[k] = true; fixedIds++;
-            fixedList.push({ typed: rec.universityRollNo, real: f.id, name: rec.name });
-        });
-
-        // Sinh viên điểm danh nhưng không có trong danh sách: thêm ngay dưới dòng cuối danh sách, tô vàng.
-        // Nếu bên dưới còn bảng khác thì chèn thêm dòng để không ghi đè lên bảng đó.
+        // Sinh viên điểm danh nhưng không có trong danh sách: thêm xuống cuối, tô vàng
         var extras = Object.keys(byId).filter(function (k) { return !used[k]; });
-        var contentBelow = false;
-        for (var rb = last + 1; rb <= ws.rowCount && !contentBelow; rb++) {
-            for (var cb = 1; cb <= Math.max(6, C_NOTE); cb++) { if (cellText(ws.getCell(rb, cb)).trim()) { contentBelow = true; break; } }
-        }
-        if (extras.length && contentBelow) {
-            var blanks = []; for (var bi = 0; bi < extras.length; bi++) blanks.push([]);
-            ws.spliceRows.apply(ws, [last + 1, 0].concat(blanks));
-        }
         var newLast = last;
         extras.forEach(function (k) {
             newLast++;
@@ -1280,7 +1217,8 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
                 dst.style = JSON.parse(JSON.stringify(src.style || {}));
                 dst.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } };
             }
-            ws.getCell(newLast, C_STT).value = 'Bổ sung';
+            var prevStt = Number(ws.getCell(newLast - 1, C_STT).value);
+            ws.getCell(newLast, C_STT).value = isNaN(prevStt) ? '' : prevStt + 1;
             ws.getCell(newLast, C_ID).value = String(rec.universityRollNo);
             ws.getCell(newLast, C_NAME).value = String(rec.name || '').toUpperCase();
             ws.getCell(newLast, C_TIME).value = shortTime(rec.time);
@@ -1314,8 +1252,7 @@ Hình động: Noto Emoji Animation (https://googlefonts.github.io/noto-emoji-an
             early: early,
             manual: manual,
             endRound: endRound,
-            extras: extras.map(function (k) { return byId[k]; }),
-            fixed: fixedList
+            extras: extras.map(function (k) { return byId[k]; })
         };
     }
     // END CORE
@@ -1725,17 +1662,10 @@ function eggSVG(sp, cracks, cls) {
             try { localStorage.setItem('school', school); } catch (e) {}
             $('deleteBtn').classList.remove('hidden');
             $('delete-hint').classList.remove('hidden');
-            if (result.fixed && result.fixed.length) {
-                var fbox = document.createElement('div');
-                fbox.className = 'bg-amber-50 border border-amber-300 rounded-xl p-3';
-                fbox.appendChild(document.createTextNode(result.fixed.length + ' bạn gõ sai MSSV nhưng trùng tên trong danh sách, đã điền vào đúng dòng (ghi ở cột Ghi chú): ' +
-                    result.fixed.map(function (r) { return r.name + ' (gõ ' + r.typed + ', đúng là ' + r.real + ')'; }).join(', ') + '.'));
-                detail.appendChild(fbox);
-            }
             if (result.extras.length) {
                 var box = document.createElement('div');
                 box.className = 'bg-amber-50 border border-amber-300 rounded-xl p-3';
-                box.appendChild(document.createTextNode(result.extras.length + ' sinh viên điểm danh nhưng không có trong danh sách (đã thêm ngay dưới danh sách, tô vàng): ' +
+                box.appendChild(document.createTextNode(result.extras.length + ' sinh viên điểm danh nhưng không có trong danh sách (đã thêm cuối bảng, tô vàng): ' +
                     result.extras.map(function (r) { return String(r.universityRollNo); }).join(', ') + '. Thường do gõ sai MSSV.'));
                 detail.appendChild(box);
             }
